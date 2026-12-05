@@ -116,7 +116,7 @@ export type KeyExchangeError =
   { code: 'receive_failed' } |
   { code: 'invalid_parcel_format' } |
   { code: 'payload_not_verified' } |
-  { code: 'invalid_v3_parcel_format' } |
+  { code: 'invalid_v5_parcel_format' } |
   { code: 'key_exchange_version_mismatch', peerVersion: number };
 
 type KeyExchangeResult =
@@ -214,7 +214,7 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
   }
   const peerExchangeV5ParseReturn = keyExchangeV5ParcelType.safeParse(peerKeyExchange);
   if (!peerExchangeV5ParseReturn.success) {
-    return {type: "error", keyExchangeError: {code: 'invalid_parcel_format'}};
+    return {type: "error", keyExchangeError: {code: 'invalid_v5_parcel_format'}};
   }
   const peerKeyExchangeV5 = peerExchangeV5ParseReturn.data;
   const peerPublicSigningKey: CryptoKey = await crypto.subtle.importKey(
@@ -235,7 +235,7 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
   }
   const peerKeyExchangePayloadParseReturn = keyExchangeParcelPayloadType.safeParse(JSON.parse(peerKeyExchangeV5.payload));
   if (!peerKeyExchangePayloadParseReturn.success) {
-    return {type: "error", keyExchangeError: {code: 'invalid_parcel_format'}};
+    return {type: "error", keyExchangeError: {code: 'invalid_v5_parcel_format'}};
   }
   const peerKeyExchangePayload = peerKeyExchangePayloadParseReturn.data;
   const peerPublicEncryptKey = await crypto.subtle.importKey(
