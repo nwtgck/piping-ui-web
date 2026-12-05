@@ -1,4 +1,4 @@
-import * as assert from 'power-assert';
+import assert = require('power-assert');
 import {
   createDriverFactory,
   getBufferByBlobUrl,
@@ -256,7 +256,6 @@ describe('Piping UI', () => {
     await new Promise(resolve => setTimeout(resolve, 1000));
     await receiverActions.clickDownloadButton();
 
-    await new Promise(resolve => setTimeout(resolve, 2000));
     await senderActions.clickPasswordlessVerifiedButton0();
 
     const finishRetryDownload = receiverActions.retryDownloadButtonIfNeed();
@@ -300,7 +299,6 @@ describe('Piping UI', () => {
     await new Promise(resolve => setTimeout(resolve, 1000));
     await receiverActions.clickViewButton();
 
-    await new Promise(resolve => setTimeout(resolve, 2000));
     await senderActions.clickPasswordlessVerifiedButton0();
 
     const imageBlobUrl = await receiverActions.getImage0BlobUrlInView();

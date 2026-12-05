@@ -5,7 +5,7 @@ import {renderToString} from 'react-dom/server';
 import constants from '../src/constants';
 
 // (from: https://github.com/Microsoft/TypeScript/issues/15449#issuecomment-298104181)
-declare global {
+declare module "react" {
   namespace JSX {
     interface IntrinsicElements {
       [elemName: string]: unknown;
