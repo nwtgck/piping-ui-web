@@ -148,7 +148,7 @@ import {forceDisableStreamingUpload} from "@/states/forceDisableStreamingUpload"
 import {useErrorMessage} from "@/composables/useErrorMessage";
 import {strings} from "@/strings/strings";
 import {ecdsaP384SigningKeyPairPromise} from "@/states/ecdsaP384SigningKeyPairPromise";
-import * as fileType from 'file-type/browser';
+import { fileTypeFromBlob } from 'file-type';
 import {shouldUpdateApp} from "@/piping-ui-utils/shouldUpdateApp";
 
 const UpdateAppButton = () => import('@/components/UpdateAppButton.vue');
@@ -249,7 +249,7 @@ const makePlainBodyPromise: Promise<
   // One file
   if (data.length === 1) {
     const d = data[0];
-    const fileTypeResult = await fileType.fromBlob(d);
+    const fileTypeResult = await fileTypeFromBlob(d);
     if (fileTypeResult === undefined) {
       return { mimeType: undefined, fileExtension: undefined, data: d, zipping: false };
     }
@@ -301,8 +301,8 @@ onMounted(async () => {
         showsUpdateAppButton.value = shouldUpdateApp(keyExchangeRes.keyExchangeError);
         return;
       }
-      const {key, mainPath, verificationCode} = keyExchangeRes;
-      verificationStep.value = {type: 'verification_code_arrived', mainPath, verificationCode, key};
+      const {dataKey, verifiedParcelKey, mainPath, verificationCode} = keyExchangeRes;
+      verificationStep.value = {type: 'verification_code_arrived', mainPath, verificationCode, dataKey, verifiedParcelKey};
       if (props.composedProps.protection.alwaysSendVerify) {
         await verify(true);
       }
@@ -315,7 +315,7 @@ async function verify(verified: boolean) {
   if (verificationStep.value.type !== 'verification_code_arrived') {
     throw new Error("Unexpected state: this.verificationStep.type should be 'verification_code_arrived'");
   }
-  const {key, mainPath, verificationCode} = verificationStep.value;
+  const {dataKey, verifiedParcelKey, mainPath, verificationCode} = verificationStep.value;
   verificationStep.value = {type: 'verified', verified};
 
   const plainBody = await makePlainBodyPromise;
@@ -328,7 +328,7 @@ async function verify(verified: boolean) {
       file_extension: plainBody.fileExtension,
     },
   };
-  await pipingUiAuth.verify(props.composedProps.serverUrl, mainPath, key, verified, parcelExtension, canceledPromise);
+  await pipingUiAuth.verify(props.composedProps.serverUrl, mainPath, verifiedParcelKey, verified, parcelExtension, canceledPromise);
 
   if (!verified) {
     return;
@@ -348,7 +348,7 @@ async function verify(verified: boolean) {
   // Attach progress
   const plainStreamWithProgress = getReadableStreamWithProgress(plainBodyStream, plainBodySize);
   // Encrypt
-  const encryptedStream = await openPgpUtils.encrypt(plainStreamWithProgress, key);
+  const encryptedStream = await openPgpUtils.encryptStream(plainStreamWithProgress, dataKey);
 
   const abortController = new AbortController();
   canceledPromise.then(() => {
@@ -368,7 +368,7 @@ async function verify(verified: boolean) {
   return;
 }
 
-async function send(password: string | Uint8Array | undefined) {
+async function send(password: string | undefined) {
   const plainBody = await makePlainBodyPromise;
   // If password protection is disabled
   if (password === undefined) {
@@ -398,7 +398,7 @@ async function send(password: string | Uint8Array | undefined) {
   if (forceDisableStreamingUpload.value || !supportsUploadStreaming) {
     isNonStreamingEncrypting.value = true;
     // Get encrypted
-    const encryptedStream: ReadableStream<Uint8Array> = await openPgpUtils.encrypt(plainBodyStream, password);
+    const encryptedStream: ReadableStream<Uint8Array> = await openPgpUtils.encryptStreamWithPassword(plainBodyStream, password);
     const encryptedBlob: Blob = await new Response(encryptedStream).blob();
     isNonStreamingEncrypting.value = false;
     // FIXME: progress shows encrypted loaded bytes but it should show plain loaded bytes.
@@ -409,7 +409,7 @@ async function send(password: string | Uint8Array | undefined) {
   // Attach progress
   const plainStreamWithProgress = getReadableStreamWithProgress(plainBodyStream, plainBodySize);
   // Encrypt
-  const encryptedStream = await openPgpUtils.encrypt(plainStreamWithProgress, password);
+  const encryptedStream = await openPgpUtils.encryptStreamWithPassword(plainStreamWithProgress, password);
   const abortController = new AbortController();
   canceledPromise.then(() => {
     abortController.abort();

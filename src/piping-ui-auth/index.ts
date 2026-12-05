@@ -12,7 +12,7 @@ import {makeKeyExchangeFailForLegacy} from "@/piping-ui-auth/for-legacy";
 
 // This value might be "piping_auth" or "piping_key_exchange"
 const keyExchangeFormatType = z.custom<`piping_${string}`>((v) =>
-  (v as string).startsWith("piping_")
+  typeof v === "string" && v.startsWith("piping_")
 );
 
 export const keyExchangeParcelType = z.object({
@@ -21,18 +21,18 @@ export const keyExchangeParcelType = z.object({
 }).passthrough();
 export type KeyExchangeParcel = z.infer<typeof keyExchangeParcelType>;
 
-export const keyExchangeV4ParcelType = z.object({
+export const keyExchangeV5ParcelType = z.object({
   format: keyExchangeFormatType,
-  version: z.literal(4),
+  version: z.literal(KEY_EXCHANGE_VERSION),
   public_signing_jwk: jsonWebKeyType,
   payload: z.string(),
   signature: z.string(),
 });
-export type KeyExchangeV4Parcel = z.infer<typeof keyExchangeV4ParcelType>;
+export type KeyExchangeV5Parcel = z.infer<typeof keyExchangeV5ParcelType>;
 
 // Ensure KeyExchangeVXParcel is subtype of KeyExchangeParcel
 type IsSubTypeOf<A extends B, B> = void;
-type __DUMMY1__ = IsSubTypeOf<KeyExchangeV4Parcel, KeyExchangeParcel>;
+type __DUMMY1__ = IsSubTypeOf<KeyExchangeV5Parcel, KeyExchangeParcel>;
 
 export const keyExchangeParcelPayloadType = z.object({
   // Public encryption JWK
@@ -51,16 +51,16 @@ export type VerifiedParcel = z.infer<typeof verifiedParcelType>
 export type VerificationStep =
   {type: 'initial'} |
   {type: 'error'} |
-  {type: 'verification_code_arrived', mainPath: string, verificationCode: string, key: Uint8Array} |
+  {type: 'verification_code_arrived', mainPath: string, verificationCode: string, dataKey: Uint8Array, verifiedParcelKey: Uint8Array} |
   {type: 'verified', verified: boolean};
 
 const verifiedExtensionType = z.object({
   version: z.literal(2),
   data_meta: z.object({
-    mime_type: z.union([z.string(), z.undefined()]),
-    size: z.union([z.number(), z.undefined()]),
-    file_name: z.union([z.string(), z.undefined()]),
-    file_extension: z.union([z.string(), z.undefined()]),
+    mime_type: z.string().optional(),
+    size: z.number().optional(),
+    file_name: z.string().optional(),
+    file_extension: z.string().optional(),
   }),
 });
 export type VerifiedExtension = z.infer<typeof verifiedExtensionType>;
@@ -76,14 +76,14 @@ async function verifiedPath(mainPath: string): Promise<string> {
   return await sha256(`${mainPath}/verified`);
 }
 
-export async function verify(serverUrl: string, mainPath: string, key: Uint8Array, verified: boolean, parcelExtension: VerifiedExtension, canceledPromise: Promise<void>) {
+export async function verify(serverUrl: string, mainPath: string, verifiedParcelKey: Uint8Array, verified: boolean, parcelExtension: VerifiedExtension, canceledPromise: Promise<void>) {
   const verifiedParcel: VerifiedParcel = {
     verified,
     extension: parcelExtension,
   };
   const encryptedVerifiedParcel = await openPgpUtils.encrypt(
     new TextEncoder().encode(JSON.stringify(verifiedParcel)),
-    key,
+    verifiedParcelKey,
   );
   const path = urlJoin(serverUrl, await verifiedPath(mainPath));
   const abortController = new AbortController();
@@ -95,7 +95,7 @@ export async function verify(serverUrl: string, mainPath: string, key: Uint8Arra
       // Send verified or not
       const res = await fetch(path, {
         method: 'POST',
-        body: encryptedVerifiedParcel,
+        body: new Uint8Array(encryptedVerifiedParcel),
         signal: abortController.signal,
       });
       if (res.status === 200) {
@@ -116,20 +116,20 @@ export type KeyExchangeError =
   { code: 'receive_failed' } |
   { code: 'invalid_parcel_format' } |
   { code: 'payload_not_verified' } |
-  { code: 'invalid_v3_parcel_format' } |
+  { code: 'invalid_v5_parcel_format' } |
   { code: 'key_exchange_version_mismatch', peerVersion: number };
 
 type KeyExchangeResult =
-  {type: "key", key: Uint8Array, mainPath: string, verificationCode: string} |
+  {type: "key", dataKey: Uint8Array, verifiedParcelKey: Uint8Array, mainPath: string, verificationCode: string} |
   {type: "error", keyExchangeError: KeyExchangeError} |
   {type: "canceled"};
 
 export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver', secretPath: string, ecdsaP384SigningKeyPair: CryptoKeyPair, canceledPromise: Promise<void>): Promise<KeyExchangeResult> {
-  // 256 is max value for deriveBits()
-  const KEY_BITS = 256;
+  // P-521's shared secret occupies 66 bytes. Web Crypto takes the length in bits.
+  const KEY_BITS = 528;
   // Create ECDH key pair
   const encryptKeyPair: CryptoKeyPair = await window.crypto.subtle.generateKey(
-    { name: 'ECDH', namedCurve: 'P-256'},
+    { name: 'ECDH', namedCurve: 'P-521'},
     false,
     ['deriveKey', 'deriveBits']
   );
@@ -138,7 +138,7 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
   const publicEncryptJwk = await crypto.subtle.exportKey(
     'jwk',
     encryptKeyPair.publicKey
-  ) as JsonWebKey & {kty: 'EC'};
+  ) as Readonly<JsonWebKey> & {kty: 'EC'};
   const payloadJson: keyExchangeParcelPayloadType = {
     public_encrypt_jwk: publicEncryptJwk,
     main_path_factor: uint8ArrayToHexString(new Uint8Array(await crypto.subtle.digest('SHA-256', crypto.getRandomValues(new Uint8Array(32))))),
@@ -149,8 +149,8 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
     ecdsaP384SigningKeyPair.privateKey,
     new TextEncoder().encode(payload),
   );
-  const publicSigningJwk = await crypto.subtle.exportKey('jwk', ecdsaP384SigningKeyPair.publicKey);
-  const keyExchangeParcel: KeyExchangeV4Parcel = {
+  const publicSigningJwk: Readonly<JsonWebKey> = await crypto.subtle.exportKey('jwk', ecdsaP384SigningKeyPair.publicKey);
+  const keyExchangeParcel: KeyExchangeV5Parcel = {
     format: 'piping_ui_auth',
     version: KEY_EXCHANGE_VERSION,
     public_signing_jwk: publicSigningJwk,
@@ -204,7 +204,7 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
     return {type: "error", keyExchangeError: {code: 'receive_failed'}};
   }
   oldKeyExchangeAbortController.abort();
-  const peerKeyExchangeParseReturn: z.SafeParseReturnType<unknown, KeyExchangeParcel> = keyExchangeParcelType.safeParse(JSON.parse(await peerRes.text()));
+  const peerKeyExchangeParseReturn: z.ZodSafeParseResult<KeyExchangeParcel> = keyExchangeParcelType.safeParse(JSON.parse(await peerRes.text()));
   if (!peerKeyExchangeParseReturn.success) {
     return {type: "error", keyExchangeError: { code: 'invalid_parcel_format' }};
   }
@@ -212,14 +212,14 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
   if (KEY_EXCHANGE_VERSION !== peerKeyExchange.version) {
     return {type: "error", keyExchangeError: {code: 'key_exchange_version_mismatch', peerVersion: peerKeyExchange.version}};
   }
-  const peerExchangeV3ParseReturn = keyExchangeV4ParcelType.safeParse(peerKeyExchange);
-  if (!peerExchangeV3ParseReturn.success) {
-    return {type: "error", keyExchangeError: {code: 'invalid_v3_parcel_format'}};
+  const peerExchangeV5ParseReturn = keyExchangeV5ParcelType.safeParse(peerKeyExchange);
+  if (!peerExchangeV5ParseReturn.success) {
+    return {type: "error", keyExchangeError: {code: 'invalid_v5_parcel_format'}};
   }
-  const peerKeyExchangeV3 = peerExchangeV3ParseReturn.data;
+  const peerKeyExchangeV5 = peerExchangeV5ParseReturn.data;
   const peerPublicSigningKey: CryptoKey = await crypto.subtle.importKey(
     'jwk',
-    peerKeyExchangeV3.public_signing_jwk,
+    peerKeyExchangeV5.public_signing_jwk,
     { name: 'ECDSA', namedCurve: 'P-384' },
     false,
     ["verify"],
@@ -227,21 +227,21 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
   const payloadVerified: boolean = await window.crypto.subtle.verify(
     { name: 'ECDSA', hash: { name: "SHA-384" } },
     peerPublicSigningKey,
-    base64ToUint8Array(peerKeyExchangeV3.signature),
-    new TextEncoder().encode(peerKeyExchangeV3.payload),
+    new Uint8Array(base64ToUint8Array(peerKeyExchangeV5.signature)),
+    new TextEncoder().encode(peerKeyExchangeV5.payload),
   );
   if (!payloadVerified) {
     return {type: "error", keyExchangeError: {code: 'payload_not_verified'}};
   }
-  const peerKeyExchangePayloadParseReturn = keyExchangeParcelPayloadType.safeParse(JSON.parse(peerKeyExchangeV3.payload));
+  const peerKeyExchangePayloadParseReturn = keyExchangeParcelPayloadType.safeParse(JSON.parse(peerKeyExchangeV5.payload));
   if (!peerKeyExchangePayloadParseReturn.success) {
-    return {type: "error", keyExchangeError: {code: 'invalid_v3_parcel_format'}};
+    return {type: "error", keyExchangeError: {code: 'invalid_v5_parcel_format'}};
   }
   const peerKeyExchangePayload = peerKeyExchangePayloadParseReturn.data;
   const peerPublicEncryptKey = await crypto.subtle.importKey(
     'jwk',
     peerKeyExchangePayload.public_encrypt_jwk,
-    {name: 'ECDH', namedCurve: 'P-256'},
+    {name: 'ECDH', namedCurve: 'P-521'},
     false,
     []
   );
@@ -251,13 +251,32 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
     KEY_BITS,
   );
   const mainPath = await generateMainPath(payloadJson.main_path_factor, peerKeyExchangePayload.main_path_factor);
-  const verificationCode = await generateVerificationCode(publicSigningJwk, peerKeyExchangeV3.public_signing_jwk);
+  const verificationCode = await generateVerificationCode(publicSigningJwk, peerKeyExchangeV5.public_signing_jwk);
+  const payloads = type === 'sender' ? [payload, peerKeyExchangeV5.payload] : [peerKeyExchangeV5.payload, payload];
+  const [dataKey, verifiedParcelKey] = await deriveSessionKeys(keyBits, payloads);
   return {
     type: 'key',
-    key: new Uint8Array(keyBits),
+    dataKey,
+    verifiedParcelKey,
     mainPath,
     verificationCode,
   };
+}
+
+async function deriveSessionKeys(sharedSecret: ArrayBuffer, payloads: string[]): Promise<[Uint8Array, Uint8Array]> {
+  const encoder = new TextEncoder();
+  const salt = await crypto.subtle.digest('SHA-512', encoder.encode(JSON.stringify(['piping_ui_auth/v5/transcript', ...payloads])));
+  const key = await crypto.subtle.importKey('raw', sharedSecret, 'HKDF', false, ['deriveBits']);
+  const derive = async (purpose: 'file' | 'verified') => {
+    const bits = await crypto.subtle.deriveBits({
+      name: 'HKDF',
+      hash: 'SHA-512',
+      salt,
+      info: encoder.encode(`piping_ui_auth/v5/${purpose}`),
+    }, key, 256);
+    return new Uint8Array(bits);
+  };
+  return Promise.all([derive('file'), derive('verified')]);
 }
 
 async function generateMainPath(mainPathFactor1: string, mainPathFactor2: string) {
@@ -312,8 +331,8 @@ export async function keyExchangeAndReceiveVerified(serverUrl: string, secretPat
           error: { code: 'key_exchange_error', keyExchangeError: keyExchangeRes.keyExchangeError },
         };
       }
-      const {key, mainPath, verificationCode} = keyExchangeRes;
-      setVerificationStep({type: 'verification_code_arrived', mainPath, verificationCode, key});
+      const {dataKey, verifiedParcelKey, mainPath, verificationCode} = keyExchangeRes;
+      setVerificationStep({type: 'verification_code_arrived', mainPath, verificationCode, dataKey, verifiedParcelKey});
       const path = urlJoin(serverUrl, await verifiedPath(mainPath));
       const abortController = new AbortController();
       canceledPromise.then(() => {
@@ -338,9 +357,9 @@ export async function keyExchangeAndReceiveVerified(serverUrl: string, secretPat
         await new Promise(resolve => setTimeout(resolve, 2000));
       }
       // Decrypt body
-      const decryptedBody: Uint8Array = await openPgpUtils.decrypt(encryptedVerified, key);
+      const decryptedBody: Uint8Array = await openPgpUtils.decrypt(encryptedVerified, verifiedParcelKey);
       // Parse
-      const verifiedParcelParseReturn: z.SafeParseReturnType<unknown, VerifiedParcel> = verifiedParcelType.safeParse(JSON.parse(new TextDecoder().decode(decryptedBody)));
+      const verifiedParcelParseReturn: z.ZodSafeParseResult<VerifiedParcel> = verifiedParcelType.safeParse(JSON.parse(new TextDecoder().decode(decryptedBody)));
       if (!verifiedParcelParseReturn.success) {
         return {
           type: "error",
@@ -366,7 +385,7 @@ export async function keyExchangeAndReceiveVerified(serverUrl: string, secretPat
       })();
       return {
         type: 'key',
-        key,
+        key: dataKey,
         protectionType: 'passwordless',
         mainPath,
         verificationCode,

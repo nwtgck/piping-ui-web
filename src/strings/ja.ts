@@ -91,8 +91,8 @@ curl https://ppng.io/mypath | gpg</code>
         return `${ KEY_EXCHANGE_VERSION < keyExchangeError.peerVersion ? "このアプリを更新してください。" : "通信相手のアプリを更新してください。" }鍵交換のバージョンが異なります。`;
       case "payload_not_verified":
         return "鍵交換のペイロードが改竄された可能性があります。";
-      case "invalid_v3_parcel_format":
-        return "V3のパーセルとして不正なフォーマットです。";
+      case "invalid_v5_parcel_format":
+        return "V5のパーセルとして不正なフォーマットです。";
     }
   },
   sender_not_verified: '送信者が拒否しました',

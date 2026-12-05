@@ -9,47 +9,47 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Chrome 84.0 is the oldest version available on selenium/standalone-xxx.
-          # Firefox 78.0 is also the oldest available on selenium/standalone-xxx.
+          # Chrome 103 and Firefox 113 are the oldest versions with DecompressionStream('deflate-raw') for ZIP inspection in file-type.
 
           # [Purposes]
-          # fetch() upload streaming: the latest version of Chrome used in this test
-          # Non fetch()-upload streaming: the other browser
-          # Streaming download: All browser with disable_service_worker=false
-          # Non-streaming download: disable_service_worker=true
-          # Fallback to posting chunks of ReadableStream over MessageChannel: chrome:84.0
+          # fetch() upload streaming: Chrome 134 when the Piping Server probe succeeds
+          # Non fetch()-upload streaming: Chrome 103 and Firefox
+          # Streaming download: All browsers with e2e_service_worker_disable=false
+          # Non-streaming download: e2e_service_worker_disable=true
+          # Fallback to posting chunks of ReadableStream over MessageChannel: previously covered by Chrome 84.
+          # All images below support transferable ReadableStreams.
 
           # "selenium/standalone-${e2e_docker_image_fragment}"
           # Why fragment? These short names are more readable in GitHub UI
-          - e2e_docker_image_fragment: chrome:115.0
+          - e2e_docker_image_fragment: chrome:134.0
             e2e_service_worker_disable: false
             e2e_block_popup: false
-          - e2e_docker_image_fragment: chrome:84.0
+          - e2e_docker_image_fragment: chrome:103.0-20220726
             e2e_service_worker_disable: false
             e2e_block_popup: false
-          - e2e_docker_image_fragment: firefox:118.0
+          - e2e_docker_image_fragment: firefox:136.0
             e2e_service_worker_disable: false
             e2e_block_popup: false
-          - e2e_docker_image_fragment: firefox:78.0
+          - e2e_docker_image_fragment: firefox:113.0-20250515
             e2e_service_worker_disable: false
             e2e_block_popup: false
-          - e2e_docker_image_fragment: firefox:118.0
+          - e2e_docker_image_fragment: firefox:136.0
             e2e_service_worker_disable: true
             e2e_block_popup: false
-          - e2e_docker_image_fragment: firefox:78.0
+          - e2e_docker_image_fragment: firefox:113.0-20250515
             e2e_service_worker_disable: true
             e2e_block_popup: false
-          - e2e_docker_image_fragment: firefox:118.0
+          - e2e_docker_image_fragment: firefox:136.0
             e2e_service_worker_disable: false
             e2e_block_popup: true
 
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4.0.4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 20.x
+          node-version: 24.x
           cache: 'npm'
           cache-dependency-path: |
             package-lock.json

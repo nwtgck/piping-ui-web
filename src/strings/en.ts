@@ -91,8 +91,8 @@ curl https://ppng.io/mypath | gpg</code>
         return `${ KEY_EXCHANGE_VERSION < keyExchangeError.peerVersion ? "Please update your app." : "Please update peer's app." } Key exchange versions are different.`;
       case "payload_not_verified":
         return "Key exchange payload could have been tampered";
-      case "invalid_v3_parcel_format":
-        return "Parcel is an invalid V3 parcel";
+      case "invalid_v5_parcel_format":
+        return "Parcel is an invalid V5 parcel";
     }
   },
   sender_not_verified: 'Sender not verified',

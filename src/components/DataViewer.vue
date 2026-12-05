@@ -184,7 +184,7 @@ import urlJoin from 'url-join';
 import linkifyStr from "linkify-string";
 const FileSaverAsync = () => import('file-saver').then(p => p.default);
 const clipboardCopyAsync = () => import("clipboard-copy").then(p => p.default);
-import * as fileType from 'file-type/browser';
+import { fileTypeFromBlob, fileTypeFromStream } from 'file-type';
 import {blobToUint8Array} from 'binconv/dist/src/blobToUint8Array';
 import {readableStreamToBlob} from "binconv";
 import {blobToReadableStream} from 'binconv/dist/src/blobToReadableStream';
@@ -349,8 +349,6 @@ onMounted(async () => {
     pipingUiAuthVerificationCode.value = keyExchangeRes.verificationCode;
   }
 
-  const {key} = keyExchangeRes;
-
   if (keyExchangeRes.protectionType === "passwordless") {
     topPriorityDataMeta = keyExchangeRes.dataMeta;
   }
@@ -401,13 +399,17 @@ onMounted(async () => {
 
   try {
     let rawOrDecryptedStream: ReadableStream<Uint8Array>;
-    if (key === undefined) {
+    if (keyExchangeRes.protectionType === "raw") {
       [rawOrDecryptedStream, rawStream] = rawStream.tee();
     } else {
       const [streamForDecrypting, backupStream] = rawStream.tee();
       rawStream = backupStream;
       // Decrypt the response body
-      rawOrDecryptedStream = await openPgpUtils.decryptStream(streamForDecrypting, key);
+      if (keyExchangeRes.protectionType === "passwordless") {
+        rawOrDecryptedStream = await openPgpUtils.decryptStream(streamForDecrypting, keyExchangeRes.key);
+      } else {
+        rawOrDecryptedStream = await openPgpUtils.decryptStreamWithPassword(streamForDecrypting, keyExchangeRes.key);
+      }
     }
     const {stream: rawOrDecryptedStreamWithProgress, cancel: cancelRawOrDecryptedStreamWithProgress} = getReadableStreamWithProgress(rawOrDecryptedStream, {
       onRead(n) {
@@ -466,7 +468,7 @@ async function viewBlob() {
     text.value = await readBlobAsText(blob);
   } else {
     // Detect type of blob
-    const fileTypeResult = await fileType.fromStream(blobToReadableStream(blob));
+    const fileTypeResult = await fileTypeFromStream(blobToReadableStream(blob));
     if (fileTypeResult !== undefined) {
       if (fileTypeResult.mime.startsWith("image/")) {
         imgSrc.value.set(blob);
@@ -480,7 +482,7 @@ async function viewBlob() {
   }
 }
 
-async function decryptIfNeedAndViewBlob(password: string | Uint8Array | undefined) {
+async function decryptIfNeedAndViewBlob(password: string | undefined) {
   blob = await (async () => {
     if (password === undefined) {
       return rawBlob;
@@ -488,7 +490,7 @@ async function decryptIfNeedAndViewBlob(password: string | Uint8Array | undefine
     try {
       isDecrypting.value = true;
       // Decrypt the response body
-      const plainStream: ReadableStream<Uint8Array> = await openPgpUtils.decryptStream(new Response(rawBlob).body!, password);
+      const plainStream: ReadableStream<Uint8Array> = await openPgpUtils.decryptStreamWithPassword(new Response(rawBlob).body!, password);
       const plain: Blob = await readableStreamToBlob(plainStream);
       enablePasswordReinput.value = false;
       updateErrorMessage(() => undefined);
@@ -520,7 +522,7 @@ async function save(): Promise<void> {
   const fileName = decideFileName({
     topPriorityDataMeta,
     secretPath: props.composedProps.secretPath,
-    sniffedFileExtension: (await fileType.fromBlob(blob))?.ext,
+    sniffedFileExtension: (await fileTypeFromBlob(blob))?.ext,
   });
   FileSaver.saveAs(blob, fileName);
 }

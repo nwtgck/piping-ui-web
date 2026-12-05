@@ -31,5 +31,9 @@ module.exports = {
     },
   },
   // (from: https://github.com/vuetifyjs/vuetify/issues/8279#issuecomment-517900297)
-  transpileDependencies: ['vuetify'],
+  transpileDependencies: [
+    'vuetify',
+    // Transform file-type's RegExp v flag for Chrome 103 and Firefox 113.
+    'file-type',
+  ],
 };

@@ -23,5 +23,5 @@ PORT=4000 npm run serve
 Run as follows to E2E test
 
 ```bash
-E2E_DOCKER_IMAGE=selenium/standalone-firefox:78.0 npm start
+E2E_DOCKER_IMAGE=selenium/standalone-firefox:113.0-20250515 npm start
 ```

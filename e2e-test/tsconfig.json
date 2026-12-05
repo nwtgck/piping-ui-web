@@ -8,6 +8,7 @@
     "sourceMap": true,
     "declaration": true,
     "target": "es2021",
+    "types": ["node", "mocha"],
     "outDir": "dist",
     "rootDir": "./"
   },

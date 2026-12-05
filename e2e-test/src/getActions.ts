@@ -28,9 +28,10 @@ export function getActions(driver: webdriver.WebDriver) {
       await nativeClick(driver, passwordlessSendAndVerifySwitch);
     },
     async togglePasswordSwitch() {
-      const passwordSwitch = driver.findElement(webdriver.By.css("[data-testid=password_switch]"));
+      const passwordSwitchLocator = webdriver.By.css("[data-testid=password_switch]");
+      const passwordSwitch = await driver.wait(webdriver.until.elementLocated(passwordSwitchLocator), 10000);
       // NOTE: passwordSwitch.click() causes "Element <input id="..." type="checkbox"> is not clickable at point because another element <div class="..."> obscures it"
-      await nativeClick(driver, (await passwordSwitch));
+      await nativeClick(driver, passwordSwitch);
     },
     async inputPassword(password: string) {
       const passwordInput = driver.findElement(webdriver.By.css("[data-testid=password_input]"));
@@ -60,7 +61,7 @@ export function getActions(driver: webdriver.WebDriver) {
           try {
             retryDownloadButton = await driver.findElement(webdriver.By.css("[data-testid=retry_download_button]"));
             const href = await retryDownloadButton.getAttribute("href");
-            if (href.includes("/sw-download/")) {
+            if (href?.includes("/sw-download/")) {
               break;
             }
           } catch (e) {
@@ -80,12 +81,17 @@ export function getActions(driver: webdriver.WebDriver) {
       return () => { done = true };
     },
     async clickPasswordlessVerifiedButton0() {
-      const passwordlessVerifiedButton0 = driver.findElement(webdriver.By.css("[data-testid=expand_panel_0] [data-testid=passwordless_verified_button]"));
+      const passwordlessVerifiedButton0Locator = webdriver.By.css("[data-testid=expand_panel_0] [data-testid=passwordless_verified_button]");
+      const passwordlessVerifiedButton0 = await driver.wait(webdriver.until.elementLocated(passwordlessVerifiedButton0Locator), 10000);
       await passwordlessVerifiedButton0.click();
     },
     async getImage0BlobUrlInView(): Promise<string> {
       const findImage0InView = () => driver.findElement(webdriver.By.xpath("//*[@data-testid='expand_panel_0']//*[@data-testid='image' and contains(@src, 'blob:')]"));
-      return await (await waitFor(async () => findImage0InView())).getAttribute("src");
+      const src = await (await waitFor(async () => findImage0InView())).getAttribute("src");
+      if (src === null) {
+        throw new Error("Missing src on the image preview");
+      }
+      return src;
     },
   };
 }

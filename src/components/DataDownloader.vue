@@ -1,6 +1,6 @@
 <template>
   <v-expansion-panel ref="rootElement">
-    <v-expansion-panel-header :disable-icon-rotate="progressPercentage === 100 || hasError">
+    <v-expansion-panel-header :disable-icon-rotate="isDoneDownload || hasError">
       <span>{{ strings?.['download_in_downloader'] }} #{{ composedProps.downloadNo }}</span>
       <!-- Percentage -->
       {{ progressPercentage ? `${progressPercentage.toFixed(2)} %` : "" }}
@@ -103,7 +103,7 @@ import {pipingUiScrollTo} from "@/piping-ui-utils/pipingUiScrollTo";
 import * as pipingUiRobust from "@/piping-ui-robust";
 import VerificationCode from "@/components/VerificationCode.vue";
 import * as pipingUiAuth from "@/piping-ui-auth";
-import * as fileType from 'file-type/browser';
+import { fileTypeFromBlob } from 'file-type';
 import {canTransferReadableStream} from "@/utils/canTransferReadableStream";
 import {makePromise} from "@/utils/makePromise";
 import {isFirefox} from "@/utils/isFirefox";
@@ -133,6 +133,8 @@ const canceled = ref(false);
 const {errorMessage, updateErrorMessage} = useErrorMessage();
 const verificationStep = ref<pipingUiAuth.VerificationStep>({type: 'initial'});
 const hasError = computed<boolean>(() => errorMessage.value !== undefined);
+const isDownloadAuthenticated = ref(false);
+const isDoneDownload = computed(() => progressPercentage.value === 100 && (props.composedProps.protection.type !== 'passwordless' || isDownloadAuthenticated.value));
 const headerIcon = computed<string>(() => {
   if (hasError.value) {
     return mdiAlert;
@@ -140,7 +142,7 @@ const headerIcon = computed<string>(() => {
   if (canceled.value) {
     return mdiCloseCircle;
   }
-  if (progressPercentage.value === 100) {
+  if (isDoneDownload.value) {
     return mdiCheck;
   }
   return mdiChevronDown;
@@ -152,7 +154,7 @@ const headerIconColor = computed<string | undefined>(() => {
   if (canceled.value) {
     return "grey";
   }
-  if (progressPercentage.value === 100) {
+  if (isDoneDownload.value) {
     return "teal";
   }
   return undefined;
@@ -182,6 +184,13 @@ const progressPercentage = computed<number | null>(() => {
   return progressSetting.value.loadedBytes / progressSetting.value.totalBytes * 100;
 });
 const showsUpdateAppButton = ref(false);
+
+function reportDownloadError(error: unknown) {
+  if (!canceled.value) {
+    openRetryDownload.value = false;
+    updateErrorMessage(() => strings.value?.['data_viewer_body_read_error']({error}));
+  }
+}
 
 // NOTE: Automatically download when mounted
 onMounted(async () => {
@@ -225,13 +234,11 @@ onMounted(async () => {
     pipingUiAuthVerificationCode.value = keyExchangeRes.verificationCode;
   }
 
-  const {key} = keyExchangeRes;
-
   const swDownload = await swDownloadAsync();
   // If not supporting stream-download via Service Worker
   if (!swDownload.supportsSwDownload()) {
     // If password-protection is disabled
-    if (key === undefined) {
+    if (keyExchangeRes.protectionType === "raw") {
       // NOTE: Should use streaming-download via Service Worker as possible because it can detect MIME type and attach a file extension.
       console.log("downloading with dynamic <a href> click...");
       // Download or show on browser sometimes
@@ -272,7 +279,12 @@ onMounted(async () => {
     // Decrypt the response body
     let plainStream: ReadableStream;
     try {
-      plainStream = await (await openPgpUtilsAsync()).decryptStream(encryptedStream, key);
+      const openPgpUtils = await openPgpUtilsAsync();
+      if (keyExchangeRes.protectionType === "passwordless") {
+        plainStream = await openPgpUtils.decryptStream(encryptedStream, keyExchangeRes.key);
+      } else {
+        plainStream = await openPgpUtils.decryptStreamWithPassword(encryptedStream, keyExchangeRes.key);
+      }
     } catch (e) {
       console.log("failed to decrypt", e);
       updateErrorMessage(() => strings.value?.['password_might_be_wrong']);
@@ -288,15 +300,27 @@ onMounted(async () => {
       cancelPlainStreamWithProgress();
     });
     const FileSaver = await FileSaverAsync();
-    const blob = await new Response(plainStreamWithProgress).blob();
+    let blob: Blob;
+    try {
+      blob = await new Response(plainStreamWithProgress).blob();
+    } catch (error) {
+      reportDownloadError(error);
+      return;
+    }
+    if (canceled.value) {
+      return;
+    }
     progressSetting.value.totalBytes = blob.size;
     const fileName = decideFileName({
       topPriorityDataMeta: keyExchangeRes.protectionType === "passwordless" ? keyExchangeRes.dataMeta : undefined,
       secretPath: props.composedProps.secretPath,
-      sniffedFileExtension: (await fileType.fromBlob(blob))?.ext,
+      sniffedFileExtension: (await fileTypeFromBlob(blob))?.ext,
     });
     // Save
     FileSaver.saveAs(blob, fileName);
+    if (keyExchangeRes.protectionType === "passwordless") {
+      isDownloadAuthenticated.value = true;
+    }
     return;
   }
   console.log("downloading streaming with the Service Worker and decrypting if need...");
@@ -306,6 +330,7 @@ onMounted(async () => {
 
   let readableStream: ReadableStream;
   let contentLengthStr: string | undefined = undefined;
+  let passwordlessSize: number | undefined;
   // Passwordless transfer always uses Piping UI Robust
   if (keyExchangeRes.protectionType === "passwordless") {
     const abortController = new AbortController();
@@ -318,7 +343,8 @@ onMounted(async () => {
       keyExchangeRes.mainPath,
       { abortSignal: abortController.signal },
     );
-    if (keyExchangeRes.dataMeta.size !== undefined) {
+    if (keyExchangeRes.dataMeta.size !== undefined && Number.isSafeInteger(keyExchangeRes.dataMeta.size) && keyExchangeRes.dataMeta.size >= 0) {
+      passwordlessSize = keyExchangeRes.dataMeta.size;
       contentLengthStr = keyExchangeRes.dataMeta.size.toString();
       progressSetting.value.totalBytes = keyExchangeRes.dataMeta.size;
     }
@@ -330,19 +356,33 @@ onMounted(async () => {
       return;
     }
     // NOTE: Should not use Content-Length when password is defined because it is encrypted byte size
-    contentLengthStr = key === undefined ? res.headers.get("Content-Length") ?? undefined : undefined;
+    contentLengthStr = keyExchangeRes.protectionType === "raw" ? res.headers.get("Content-Length") ?? undefined : undefined;
     if (contentLengthStr !== undefined) {
       progressSetting.value.totalBytes = parseInt(contentLengthStr, 10);
     }
     readableStream = res.body!
   }
 
-  if (key !== undefined) {
+  if (keyExchangeRes.protectionType !== "raw") {
     try {
-      readableStream = await openPgpUtils.decryptStream(readableStream, key);
+      if (keyExchangeRes.protectionType === "passwordless") {
+        readableStream = await openPgpUtils.decryptStream(readableStream, keyExchangeRes.key);
+        readableStream = passwordlessDownloadStream(readableStream, passwordlessSize);
+        if (passwordlessSize === 0) {
+          // A zero-length response can finish without reading the body.
+          const empty = await new Response(readableStream).arrayBuffer();
+          readableStream = new Response(empty).body!;
+        }
+      } else {
+        readableStream = await openPgpUtils.decryptStreamWithPassword(readableStream, keyExchangeRes.key);
+      }
     } catch (e) {
       console.log("failed to decrypt", e);
-      updateErrorMessage(() => strings.value?.['password_might_be_wrong']);
+      if (keyExchangeRes.protectionType === "passwordless") {
+        reportDownloadError(e);
+      } else {
+        updateErrorMessage(() => strings.value?.['password_might_be_wrong']);
+      }
       return;
     }
   }
@@ -352,9 +392,9 @@ onMounted(async () => {
     if (keyExchangeRes.protectionType === "passwordless") {
       return keyExchangeRes.dataMeta;
     }
-    // NOTE: Using fileType.fromStream() blocks download when specifying multiple large files in DataUploader.vue. (zip detection may read large bytes)
+    // NOTE: Using fileTypeFromStream() can block downloads when uploading multiple large files in DataUploader.vue. (ZIP detection may read many bytes.)
     // NOTE: 4100 was used in FileType.minimumBytes in file-type until 13.1.2
-    const fileTypeResult = await fileType.fromBlob(await firstAtLeastBlobFromReadableStream(readableStreamForFileType, 4100));
+    const fileTypeResult = await fileTypeFromBlob(await firstAtLeastBlobFromReadableStream(readableStreamForFileType, 4100));
     return { mimeType: fileTypeResult?.mime, fileExtension: fileTypeResult?.ext };
   })();
   const fileName = decideFileName({
@@ -383,7 +423,14 @@ onMounted(async () => {
     cancelReadableStreamForDownloadWithProgress();
   });
   // Enroll download ReadableStream and get sw-download ID
-  const {swDownloadId} = await enrollDownload(headers, readableStreamForDownloadWithProgress);
+  let swDownloadId: string;
+  try {
+    ({swDownloadId} = await enrollDownload(headers, readableStreamForDownloadWithProgress));
+  } catch (error) {
+    reportDownloadError(error);
+    void readableStreamForFileType.cancel().catch(reportDownloadError);
+    return;
+  }
   // Download via Service Worker
   // NOTE: '/sw-download/v2' can be received by Service Worker in src/sw.js
   // NOTE: URL fragment is passed to Service Worker but not passed to Web server
@@ -410,8 +457,43 @@ onMounted(async () => {
   }
   // Without this, memory leak occurs. It consumes as much memory as the received file size.
   // Memory still leaks when using `npm run serve`. Build and serve to confirm.
-  await readableStreamForFileType.cancel();
+  await readableStreamForFileType.cancel().catch(reportDownloadError);
 });
+
+function passwordlessDownloadStream(decrypted: ReadableStream<Uint8Array>, size: number | undefined): ReadableStream<Uint8Array> {
+  let remaining = size;
+  let lastByte: number | undefined;
+  const stream = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      if (remaining !== undefined) {
+        remaining -= chunk.byteLength;
+        if (remaining < 0) {
+          throw new Error('Download exceeds the announced size');
+        }
+        // With Content-Length, the browser can finish as soon as it receives the last byte.
+        if (remaining === 0 && chunk.byteLength > 0) {
+          lastByte = chunk[chunk.byteLength - 1];
+          chunk = chunk.subarray(0, -1);
+        }
+      }
+      if (chunk.byteLength > 0) {
+        controller.enqueue(chunk);
+      }
+    },
+    // flush() runs on normal EOF, after OpenPGP.js verifies the final authentication tag.
+    flush(controller) {
+      if (remaining !== undefined && remaining !== 0) {
+        throw new Error('Download ended before the announced size');
+      }
+      isDownloadAuthenticated.value = true;
+      if (lastByte !== undefined) {
+        controller.enqueue(Uint8Array.of(lastByte));
+      }
+    },
+  });
+  void decrypted.pipeTo(stream.writable).catch(reportDownloadError);
+  return stream.readable;
+}
 
 // (base: https://googlechrome.github.io/samples/service-worker/post-message/)
 async function enrollDownload(headers: readonly [string, string][], readableStream: ReadableStream<Uint8Array>): Promise<{ swDownloadId: string }> {
@@ -448,14 +530,21 @@ async function enrollDownload(headers: readonly [string, string][], readableStre
     }, [messageChannel.port2]);
 
     const reader = readableStream.getReader();
-    while (true) {
-      const result = await reader.read();
-      if (result.done) {
-        messageChannel.port1.postMessage({ done: true });
-        break;
+    try {
+      while (true) {
+        const result = await reader.read();
+        if (result.done) {
+          messageChannel.port1.postMessage({ done: true });
+          break;
+        }
+        // .slice() is needed otherwise OpenPGP.js causes "TypeError: attempting to access detached ArrayBuffer"
+        messageChannel.port1.postMessage(result, [result.value.buffer.slice(0)]);
       }
-      // .slice() is needed otherwise OpenPGP.js causes "TypeError: attempting to access detached ArrayBuffer"
-      messageChannel.port1.postMessage(result, [result.value.buffer.slice(0)]);
+    } catch (error) {
+      messageChannel.port1.postMessage({ error: true });
+      reject(error);
+    } finally {
+      reader.releaseLock();
     }
   });
 }
