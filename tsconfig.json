@@ -5,7 +5,7 @@
     "strict": true,
     "jsx": "react",
     "importHelpers": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "experimentalDecorators": true,
     // (from: https://hackernoon.com/import-json-into-typescript-8d465beded79)
     "resolveJsonModule": true,

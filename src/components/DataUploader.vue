@@ -148,7 +148,7 @@ import {forceDisableStreamingUpload} from "@/states/forceDisableStreamingUpload"
 import {useErrorMessage} from "@/composables/useErrorMessage";
 import {strings} from "@/strings/strings";
 import {ecdsaP384SigningKeyPairPromise} from "@/states/ecdsaP384SigningKeyPairPromise";
-import * as fileType from 'file-type/browser';
+import { fileTypeFromBlob } from 'file-type';
 import {shouldUpdateApp} from "@/piping-ui-utils/shouldUpdateApp";
 
 const UpdateAppButton = () => import('@/components/UpdateAppButton.vue');
@@ -249,7 +249,7 @@ const makePlainBodyPromise: Promise<
   // One file
   if (data.length === 1) {
     const d = data[0];
-    const fileTypeResult = await fileType.fromBlob(d);
+    const fileTypeResult = await fileTypeFromBlob(d);
     if (fileTypeResult === undefined) {
       return { mimeType: undefined, fileExtension: undefined, data: d, zipping: false };
     }

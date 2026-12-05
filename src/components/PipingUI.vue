@@ -426,7 +426,7 @@ function preloadForUserExperience() {
   DataDownloader();
   import("jwk-thumbprint");
   import("@/utils/openpgp-utils");
-  import("file-type/browser");
+  import("file-type");
   import("linkifyjs");
   import("linkify-string");
   import("jszip");

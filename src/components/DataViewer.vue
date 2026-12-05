@@ -184,7 +184,7 @@ import urlJoin from 'url-join';
 import linkifyStr from "linkify-string";
 const FileSaverAsync = () => import('file-saver').then(p => p.default);
 const clipboardCopyAsync = () => import("clipboard-copy").then(p => p.default);
-import * as fileType from 'file-type/browser';
+import { fileTypeFromBlob, fileTypeFromStream } from 'file-type';
 import {blobToUint8Array} from 'binconv/dist/src/blobToUint8Array';
 import {readableStreamToBlob} from "binconv";
 import {blobToReadableStream} from 'binconv/dist/src/blobToReadableStream';
@@ -466,7 +466,7 @@ async function viewBlob() {
     text.value = await readBlobAsText(blob);
   } else {
     // Detect type of blob
-    const fileTypeResult = await fileType.fromStream(blobToReadableStream(blob));
+    const fileTypeResult = await fileTypeFromStream(blobToReadableStream(blob));
     if (fileTypeResult !== undefined) {
       if (fileTypeResult.mime.startsWith("image/")) {
         imgSrc.value.set(blob);
@@ -520,7 +520,7 @@ async function save(): Promise<void> {
   const fileName = decideFileName({
     topPriorityDataMeta,
     secretPath: props.composedProps.secretPath,
-    sniffedFileExtension: (await fileType.fromBlob(blob))?.ext,
+    sniffedFileExtension: (await fileTypeFromBlob(blob))?.ext,
   });
   FileSaver.saveAs(blob, fileName);
 }
