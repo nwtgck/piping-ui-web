@@ -103,7 +103,7 @@ import {pipingUiScrollTo} from "@/piping-ui-utils/pipingUiScrollTo";
 import * as pipingUiRobust from "@/piping-ui-robust";
 import VerificationCode from "@/components/VerificationCode.vue";
 import * as pipingUiAuth from "@/piping-ui-auth";
-import * as fileType from 'file-type/browser';
+import { fileTypeFromBlob } from 'file-type';
 import {canTransferReadableStream} from "@/utils/canTransferReadableStream";
 import {makePromise} from "@/utils/makePromise";
 import {isFirefox} from "@/utils/isFirefox";
@@ -293,7 +293,7 @@ onMounted(async () => {
     const fileName = decideFileName({
       topPriorityDataMeta: keyExchangeRes.protectionType === "passwordless" ? keyExchangeRes.dataMeta : undefined,
       secretPath: props.composedProps.secretPath,
-      sniffedFileExtension: (await fileType.fromBlob(blob))?.ext,
+      sniffedFileExtension: (await fileTypeFromBlob(blob))?.ext,
     });
     // Save
     FileSaver.saveAs(blob, fileName);
@@ -352,9 +352,9 @@ onMounted(async () => {
     if (keyExchangeRes.protectionType === "passwordless") {
       return keyExchangeRes.dataMeta;
     }
-    // NOTE: Using fileType.fromStream() blocks download when specifying multiple large files in DataUploader.vue. (zip detection may read large bytes)
+    // NOTE: Using fileTypeFromStream() can block downloads when uploading multiple large files in DataUploader.vue. (ZIP detection may read many bytes.)
     // NOTE: 4100 was used in FileType.minimumBytes in file-type until 13.1.2
-    const fileTypeResult = await fileType.fromBlob(await firstAtLeastBlobFromReadableStream(readableStreamForFileType, 4100));
+    const fileTypeResult = await fileTypeFromBlob(await firstAtLeastBlobFromReadableStream(readableStreamForFileType, 4100));
     return { mimeType: fileTypeResult?.mime, fileExtension: fileTypeResult?.ext };
   })();
   const fileName = decideFileName({

@@ -138,7 +138,7 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
   const publicEncryptJwk = await crypto.subtle.exportKey(
     'jwk',
     encryptKeyPair.publicKey
-  ) as JsonWebKey & {kty: 'EC'};
+  ) as Readonly<JsonWebKey> & {kty: 'EC'};
   const payloadJson: keyExchangeParcelPayloadType = {
     public_encrypt_jwk: publicEncryptJwk,
     main_path_factor: uint8ArrayToHexString(new Uint8Array(await crypto.subtle.digest('SHA-256', crypto.getRandomValues(new Uint8Array(32))))),
@@ -149,7 +149,7 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
     ecdsaP384SigningKeyPair.privateKey,
     new TextEncoder().encode(payload),
   );
-  const publicSigningJwk = await crypto.subtle.exportKey('jwk', ecdsaP384SigningKeyPair.publicKey);
+  const publicSigningJwk: Readonly<JsonWebKey> = await crypto.subtle.exportKey('jwk', ecdsaP384SigningKeyPair.publicKey);
   const keyExchangeParcel: KeyExchangeV4Parcel = {
     format: 'piping_ui_auth',
     version: KEY_EXCHANGE_VERSION,
@@ -204,7 +204,7 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
     return {type: "error", keyExchangeError: {code: 'receive_failed'}};
   }
   oldKeyExchangeAbortController.abort();
-  const peerKeyExchangeParseReturn: z.SafeParseReturnType<unknown, KeyExchangeParcel> = keyExchangeParcelType.safeParse(JSON.parse(await peerRes.text()));
+  const peerKeyExchangeParseReturn: z.ZodSafeParseResult<KeyExchangeParcel> = keyExchangeParcelType.safeParse(JSON.parse(await peerRes.text()));
   if (!peerKeyExchangeParseReturn.success) {
     return {type: "error", keyExchangeError: { code: 'invalid_parcel_format' }};
   }
@@ -227,7 +227,7 @@ export async function keyExchange(serverUrl: string, type: 'sender' | 'receiver'
   const payloadVerified: boolean = await window.crypto.subtle.verify(
     { name: 'ECDSA', hash: { name: "SHA-384" } },
     peerPublicSigningKey,
-    base64ToUint8Array(peerKeyExchangeV3.signature),
+    new Uint8Array(base64ToUint8Array(peerKeyExchangeV3.signature)),
     new TextEncoder().encode(peerKeyExchangeV3.payload),
   );
   if (!payloadVerified) {
@@ -340,7 +340,7 @@ export async function keyExchangeAndReceiveVerified(serverUrl: string, secretPat
       // Decrypt body
       const decryptedBody: Uint8Array = await openPgpUtils.decrypt(encryptedVerified, key);
       // Parse
-      const verifiedParcelParseReturn: z.SafeParseReturnType<unknown, VerifiedParcel> = verifiedParcelType.safeParse(JSON.parse(new TextDecoder().decode(decryptedBody)));
+      const verifiedParcelParseReturn: z.ZodSafeParseResult<VerifiedParcel> = verifiedParcelType.safeParse(JSON.parse(new TextDecoder().decode(decryptedBody)));
       if (!verifiedParcelParseReturn.success) {
         return {
           type: "error",

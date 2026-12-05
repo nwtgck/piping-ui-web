@@ -4,14 +4,15 @@
     "start": "mocha --require ts-node/register --timeout=100000000 src/**/*.ts"
   },
   "devDependencies": {
-    "@types/mocha": "^10.0.9",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^24.0.0",
     "@types/power-assert": "^1.5.12",
-    "@types/selenium-webdriver": "^4.35.3",
-    "mocha": "^10.7.3",
+    "@types/selenium-webdriver": "^4.35.7",
+    "mocha": "^10.8.2",
     "power-assert": "^1.6.1",
-    "selenium-webdriver": "^4.38.0",
+    "selenium-webdriver": "^4.54.0",
     "ts-node": "^10.9.2",
-    "typescript": "^5.8.3",
-    "undici": "^7.16.0"
+    "typescript": "^5.9.3",
+    "undici": "^7.30.5"
   }
 }

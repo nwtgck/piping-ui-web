@@ -60,7 +60,7 @@ export function getActions(driver: webdriver.WebDriver) {
           try {
             retryDownloadButton = await driver.findElement(webdriver.By.css("[data-testid=retry_download_button]"));
             const href = await retryDownloadButton.getAttribute("href");
-            if (href.includes("/sw-download/")) {
+            if (href?.includes("/sw-download/")) {
               break;
             }
           } catch (e) {
@@ -85,7 +85,11 @@ export function getActions(driver: webdriver.WebDriver) {
     },
     async getImage0BlobUrlInView(): Promise<string> {
       const findImage0InView = () => driver.findElement(webdriver.By.xpath("//*[@data-testid='expand_panel_0']//*[@data-testid='image' and contains(@src, 'blob:')]"));
-      return await (await waitFor(async () => findImage0InView())).getAttribute("src");
+      const src = await (await waitFor(async () => findImage0InView())).getAttribute("src");
+      if (src === null) {
+        throw new Error("Missing src on the image preview");
+      }
+      return src;
     },
   };
 }
