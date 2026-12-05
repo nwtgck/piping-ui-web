@@ -57,10 +57,10 @@ export type VerificationStep =
 const verifiedExtensionType = z.object({
   version: z.literal(2),
   data_meta: z.object({
-    mime_type: z.union([z.string(), z.undefined()]),
-    size: z.union([z.number(), z.undefined()]),
-    file_name: z.union([z.string(), z.undefined()]),
-    file_extension: z.union([z.string(), z.undefined()]),
+    mime_type: z.string().optional(),
+    size: z.number().optional(),
+    file_name: z.string().optional(),
+    file_extension: z.string().optional(),
   }),
 });
 export type VerifiedExtension = z.infer<typeof verifiedExtensionType>;
