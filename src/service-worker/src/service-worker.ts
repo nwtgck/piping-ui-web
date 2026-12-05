@@ -78,6 +78,10 @@ sw.addEventListener('message', (e: ExtendableMessageEvent) => {
       const readableStream = new ReadableStream({
         start(ctrl) {
           e.ports[0].onmessage = (ev) => {
+            if (ev.data.error) {
+              ctrl.error(new Error('Download stream failed'));
+              return;
+            }
             if (ev.data.done) {
               ctrl.close();
               return;
