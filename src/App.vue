@@ -1,5 +1,5 @@
 <template>
-  <v-app id="app">
+  <v-app class="piping-app">
     <v-app-bar app ref="appBarRef">
       <v-toolbar-title style="margin-right: 0.6em;">
         <!-- Show version on app title -->
@@ -50,14 +50,14 @@
           </v-btn>
         </template>
 
-        <MenuContent v-model="licenseDialog" />
+        <MenuContent @open-licenses="licenseDialog = true" />
       </v-menu>
     </v-app-bar>
 
     <!--  Open source licenses -->
     <v-dialog v-model="licenseDialog" scrollable max-width="70%">
       <!-- `v-if="licenseDialog"` enables to load <Licenses> asynchronously-->
-      <Licenses v-model="licenseDialog" v-if="licenseDialog"/>
+      <Licenses v-if="licenseDialog" @close="licenseDialog = false"/>
     </v-dialog>
 
     <v-main style="padding-top: 2.2rem;">
@@ -68,8 +68,7 @@
 
 <script setup lang="ts">
 /* eslint-disable */
-import type Vue from "vue";
-import {onMounted, ref, watch} from "vue";
+import {defineAsyncComponent, onMounted, ref, watch, type ComponentPublicInstance} from "vue";
 import {VERSION} from '@/version';
 import {mdiClose, mdiDelete, mdiDotsVertical} from "@mdi/js";
 import {appBarPromiseResolverWhichShouldBeUsedInAppVue} from "@/app-bar-promise";
@@ -77,12 +76,12 @@ import {strings} from "@/strings/strings";
 import {pipingServerUrl} from "@/states/pipingServerUrl";
 import {pipingServerUrlHistory} from "@/states/pipingServerUrlHistory";
 
-const PipingUI = () => import('@/components/PipingUI.vue');
-const MenuContent = () => import('@/components/MenuContent.vue');
-const Licenses = () => import("@/components/Licenses.vue");
+const PipingUI = defineAsyncComponent(() => import('@/components/PipingUI.vue'));
+const MenuContent = defineAsyncComponent(() => import('@/components/MenuContent.vue'));
+const Licenses = defineAsyncComponent(() => import("@/components/Licenses.vue"));
 
 
-const appBarRef = ref<Vue>();
+const appBarRef = ref<ComponentPublicInstance>();
 const licenseDialog = ref(false);
 // NOTE: Clearing input makes inputtingPipingServerUrl null
 const pipingServerUrlWithoutProtocol = ref<string | null>(pipingServerUrl.value);
@@ -127,7 +126,7 @@ onMounted(() => {
 </script>
 
 <style>
-#app {
+.piping-app {
   /*font-family: 'Avenir', Helvetica, Arial, sans-serif;*/
   /*-webkit-font-smoothing: antialiased;*/
   /*-moz-osx-font-smoothing: grayscale;*/

@@ -179,7 +179,7 @@ export type DataViewerProps = {
 </script>
 
 <script setup lang="ts">
-import Vue, {ref, computed, watch, onMounted} from "vue";
+import {ref, computed, watch, onMounted, defineAsyncComponent, type ComponentPublicInstance} from "vue";
 import urlJoin from 'url-join';
 import linkifyStr from "linkify-string";
 const FileSaverAsync = () => import('file-saver').then(p => p.default);
@@ -207,7 +207,7 @@ import {ecdsaP384SigningKeyPairPromise} from "@/states/ecdsaP384SigningKeyPairPr
 import {decideFileName} from "@/piping-ui-utils/decideFileName";
 import {shouldUpdateApp} from "@/piping-ui-utils/shouldUpdateApp";
 
-const UpdateAppButton = () => import('@/components/UpdateAppButton.vue');
+const UpdateAppButton = defineAsyncComponent(() => import('@/components/UpdateAppButton.vue'));
 
 // eslint-disable-next-line no-undef
 const props = defineProps<{ composedProps: DataViewerProps }>();
@@ -305,7 +305,7 @@ async function copyToClipboard() {
   showsCopied.value = false;
 }
 
-const rootElement = ref<Vue>();
+const rootElement = ref<ComponentPublicInstance>();
 
 // NOTE: Automatically download when mounted
 onMounted(async () => {

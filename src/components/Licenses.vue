@@ -30,7 +30,7 @@
     </v-card-text>
     <v-divider></v-divider>
     <v-card-actions class="justify-end">
-      <v-btn color="blue darken-1" text @click="$emit('input', false)">
+      <v-btn color="blue darken-1" text @click="$emit('close')">
         {{ strings?.['close'] }}
       </v-btn>
     </v-card-actions>
@@ -43,13 +43,8 @@ import licenses from '@/licenses.json';
 import {strings} from "@/strings/strings";
 
 export default defineComponent({
-  props: {
-    value: { type: Boolean, required: true },
-  },
-  emits: {
-    input: (value: boolean) => {},
-  },
-  setup(props, context) {
+  emits: ['close'],
+  setup() {
     function removeLibVersion(libName: string): string {
       const idx = libName.lastIndexOf('@');
       if (idx === -1) {

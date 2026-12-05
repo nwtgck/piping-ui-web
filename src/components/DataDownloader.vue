@@ -96,7 +96,7 @@ export type DataDownloaderProps = {
 <script setup lang="ts">
 /* eslint-disable */
 
-import Vue, {ref, computed, onMounted, nextTick} from "vue";
+import {ref, computed, onMounted, nextTick, defineAsyncComponent, type ComponentPublicInstance} from "vue";
 import urlJoin from 'url-join';
 import {mdiAlert, mdiCheck, mdiChevronDown, mdiCloseCircle} from "@mdi/js";
 import {pipingUiScrollTo} from "@/piping-ui-utils/pipingUiScrollTo";
@@ -116,7 +116,7 @@ import {readableBytesString} from "@/utils/readableBytesString";
 import {getReadableStreamWithProgress} from "@/utils/getReadableStreamWithProgress";
 import {shouldUpdateApp} from "@/piping-ui-utils/shouldUpdateApp";
 
-const UpdateAppButton = () => import('@/components/UpdateAppButton.vue');
+const UpdateAppButton = defineAsyncComponent(() => import('@/components/UpdateAppButton.vue'));
 const FileSaverAsync = () => import('file-saver').then(p => p.default);
 const swDownloadAsync = () => import("@/sw-download");
 const openPgpUtilsAsync = () => import("@/utils/openpgp-utils");
@@ -165,10 +165,10 @@ const isReadyToDownload = computed<boolean>(() => {
 const downloadUrl = computed<string>(() => {
   return urlJoin(props.composedProps.serverUrl, encodeURI(props.composedProps.secretPath));
 });
-const rootElement = ref<Vue>();
+const rootElement = ref<ComponentPublicInstance>();
 const pipingUiAuthVerificationCode = ref<string | undefined>();
 const openRetryDownload = ref<boolean>(false);
-const retry_download_button = ref<Vue>();
+const retry_download_button = ref<ComponentPublicInstance>();
 const showsProgressBar = ref(false);
 const progressSetting = ref<{loadedBytes: number, totalBytes?: number}>({
   loadedBytes: 0,

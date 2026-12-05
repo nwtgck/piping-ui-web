@@ -239,7 +239,7 @@
 </template>
 
 <script setup lang="ts">
-import Vue, {computed, onMounted, ref, watch} from 'vue';
+import {computed, onMounted, ref, watch, defineAsyncComponent, type ComponentPublicInstance} from 'vue';
 import {type DataUploaderProps} from '@/components/DataUploader.vue';
 import {type DataViewerProps} from "@/components/DataViewer.vue";
 import {type DataDownloaderProps} from "@/components/DataDownloader.vue";
@@ -252,13 +252,14 @@ import {recordsSecretPathHistory} from "@/states/recordsSecretPathHistory";
 import {secretPathHistory} from "@/states/secretPathHistory";
 import {pipingServerUrl} from "@/states/pipingServerUrl";
 import {pipingServerUrlHistory} from "@/states/pipingServerUrlHistory";
+import {defineAsyncComponentWithPreload} from "@/utils/defineAsyncComponentWithPreload";
 
 const urlJoinAsync = () => import('url-join').then(p => p.default);
-const DataUploader = () => import('@/components/DataUploader.vue');
-const DataViewer = () => import("@/components/DataViewer.vue");
-const DataDownloader = () => import('@/components/DataDownloader.vue');
+const {component: DataUploader, preload: preloadDataUploader} = defineAsyncComponentWithPreload(() => import('@/components/DataUploader.vue'));
+const {component: DataViewer, preload: preloadDataViewer} = defineAsyncComponentWithPreload(() => import("@/components/DataViewer.vue"));
+const {component: DataDownloader, preload: preloadDataDownloader} = defineAsyncComponentWithPreload(() => import('@/components/DataDownloader.vue'));
 // NOTE: Use `const FilePond = () => import('vue-filepond').then(vueFilePond => vueFilePond.default())` and <file-pond> in template causes "[Vue warn]: Failed to mount component: template or render function not defined."
-const FilePondWrapper = () => import("@/components/FilePondWrapper.vue");
+const FilePondWrapper = defineAsyncComponent(() => import("@/components/FilePondWrapper.vue"));
 
 
 function normalizeUrl(url: string): string {
@@ -282,7 +283,7 @@ function getShareTargetText(): string | null {
   return new URL(window.location.toString()).searchParams.get("text");
 }
 
-const secret_path_ref = ref<Vue>();
+const secret_path_ref = ref<ComponentPublicInstance>();
 
 const sendOrGet = ref<'send' | 'get'>('send');
 const initialSecretPath = randomStr(4, chars.numbers);
@@ -421,9 +422,9 @@ onMounted(() => {
 });
 
 function preloadForUserExperience() {
-  DataUploader();
-  DataViewer();
-  DataDownloader();
+  preloadDataUploader();
+  preloadDataViewer();
+  preloadDataDownloader();
   import("jwk-thumbprint");
   import("@/utils/openpgp-utils");
   import("file-type");

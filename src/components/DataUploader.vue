@@ -131,7 +131,7 @@ export type DataUploaderProps = {
 
 <script setup lang="ts">
 /* eslint-disable */
-import Vue, {computed, onMounted, ref, watch} from "vue";
+import {computed, onMounted, ref, watch, defineAsyncComponent, type ComponentPublicInstance} from "vue";
 import urlJoin from 'url-join';
 import {blobToReadableStream} from "binconv/dist/src/blobToReadableStream";
 import * as openPgpUtils from '@/utils/openpgp-utils';
@@ -151,7 +151,7 @@ import {ecdsaP384SigningKeyPairPromise} from "@/states/ecdsaP384SigningKeyPairPr
 import { fileTypeFromBlob } from 'file-type';
 import {shouldUpdateApp} from "@/piping-ui-utils/shouldUpdateApp";
 
-const UpdateAppButton = () => import('@/components/UpdateAppButton.vue');
+const UpdateAppButton = defineAsyncComponent(() => import('@/components/UpdateAppButton.vue'));
 
 const props = defineProps<{ composedProps: DataUploaderProps }>();
 
@@ -266,7 +266,7 @@ const makePlainBodyPromise: Promise<
   };
 })();
 
-const rootElement = ref<Vue>();
+const rootElement = ref<ComponentPublicInstance>();
 
 // NOTE: Automatically upload when mounted
 onMounted(async () => {

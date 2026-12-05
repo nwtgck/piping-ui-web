@@ -59,7 +59,7 @@
         </v-list-item-action>
       </v-list-item>
 
-      <v-list-item @click="$emit('input', true)">
+      <v-list-item @click="$emit('open-licenses')">
         <v-list-item-title>{{ strings?.['open_source_licenses'] }}</v-list-item-title>
       </v-list-item>
     </v-list>
@@ -85,14 +85,8 @@ export default defineComponent({
     DarkThemeSwitch,
     FontAwesomeIcon,
   },
-  // v-model is licenseDialog
-  props: {
-    value: { type: Boolean, required: true },
-  },
-  emits: {
-    input: (value: boolean) => {},
-  },
-  setup(props, context) {
+  emits: ['open-licenses'],
+  setup() {
     const availableLanguages: {lang: Language, str: string}[] = [
       {lang: 'en', str: 'English'},
       {lang: 'ja', str: '日本語'},

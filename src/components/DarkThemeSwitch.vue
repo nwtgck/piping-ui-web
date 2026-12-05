@@ -3,10 +3,10 @@
 </template>
 
 <script lang="ts">
-import Vue from 'vue';
+import {defineComponent} from 'vue';
 import {enableDarkTheme} from "@/states/enableDarkTheme";
 
-export default Vue.extend({
+export default defineComponent({
   computed: {
     enableDarkTheme: {
       get () {

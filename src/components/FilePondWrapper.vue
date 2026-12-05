@@ -10,14 +10,14 @@
 </template>
 
 <script lang="ts">
-import Vue, {PropType} from "vue";
+import {defineAsyncComponent, defineComponent, type PropType} from "vue";
 import {type FilePondFile} from "filepond";
 
-const FilePond = () => import('vue-filepond').then(vueFilePond => vueFilePond.default());
+const FilePond = defineAsyncComponent(() => import('vue-filepond').then(vueFilePond => vueFilePond.default()));
 
 (async () => require('filepond/dist/filepond.min.css'))();
 
-export default Vue.extend({
+export default defineComponent({
   components: {
     FilePond,
   },
