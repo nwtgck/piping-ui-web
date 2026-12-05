@@ -225,13 +225,11 @@ onMounted(async () => {
     pipingUiAuthVerificationCode.value = keyExchangeRes.verificationCode;
   }
 
-  const {key} = keyExchangeRes;
-
   const swDownload = await swDownloadAsync();
   // If not supporting stream-download via Service Worker
   if (!swDownload.supportsSwDownload()) {
     // If password-protection is disabled
-    if (key === undefined) {
+    if (keyExchangeRes.protectionType === "raw") {
       // NOTE: Should use streaming-download via Service Worker as possible because it can detect MIME type and attach a file extension.
       console.log("downloading with dynamic <a href> click...");
       // Download or show on browser sometimes
@@ -272,7 +270,12 @@ onMounted(async () => {
     // Decrypt the response body
     let plainStream: ReadableStream;
     try {
-      plainStream = await (await openPgpUtilsAsync()).decryptStream(encryptedStream, key);
+      const openPgpUtils = await openPgpUtilsAsync();
+      if (keyExchangeRes.protectionType === "passwordless") {
+        plainStream = await openPgpUtils.decryptStream(encryptedStream, keyExchangeRes.key);
+      } else {
+        plainStream = await openPgpUtils.decryptStreamWithPassword(encryptedStream, keyExchangeRes.key);
+      }
     } catch (e) {
       console.log("failed to decrypt", e);
       updateErrorMessage(() => strings.value?.['password_might_be_wrong']);
@@ -330,16 +333,20 @@ onMounted(async () => {
       return;
     }
     // NOTE: Should not use Content-Length when password is defined because it is encrypted byte size
-    contentLengthStr = key === undefined ? res.headers.get("Content-Length") ?? undefined : undefined;
+    contentLengthStr = keyExchangeRes.protectionType === "raw" ? res.headers.get("Content-Length") ?? undefined : undefined;
     if (contentLengthStr !== undefined) {
       progressSetting.value.totalBytes = parseInt(contentLengthStr, 10);
     }
     readableStream = res.body!
   }
 
-  if (key !== undefined) {
+  if (keyExchangeRes.protectionType !== "raw") {
     try {
-      readableStream = await openPgpUtils.decryptStream(readableStream, key);
+      if (keyExchangeRes.protectionType === "passwordless") {
+        readableStream = await openPgpUtils.decryptStream(readableStream, keyExchangeRes.key);
+      } else {
+        readableStream = await openPgpUtils.decryptStreamWithPassword(readableStream, keyExchangeRes.key);
+      }
     } catch (e) {
       console.log("failed to decrypt", e);
       updateErrorMessage(() => strings.value?.['password_might_be_wrong']);

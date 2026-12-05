@@ -1,1 +1,1 @@
-export const KEY_EXCHANGE_VERSION = 4;
+export const KEY_EXCHANGE_VERSION = 5;
