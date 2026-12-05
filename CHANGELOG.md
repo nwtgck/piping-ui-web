@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+### Changed
+- Update dependencies
+- Detecting some ZIP-based file types now requires Chrome or Edge 103+, Firefox 113+, or Safari 16.4+.
+- Encrypted transfers now require Firefox 102 or later and Safari 14.1 or later.
+- Passwordless transfers use key exchange protocol v5 with P-521 key agreement and authenticated streaming encryption. Both peers need a version that supports protocol v5.
+- Passwordless transfers in Safari on macOS now require Safari 15 or later.
+
 ## [0.17.0] - 2024-10-06
 ### Changed
 - Update dependencies
