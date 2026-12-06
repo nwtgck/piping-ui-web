@@ -1,26 +1,26 @@
 {
   "compilerOptions": {
     "target": "esnext",
-    "module": "commonjs",
+    "module": "nodenext",
     "strict": true,
     "jsx": "react",
     "importHelpers": true,
-    "moduleResolution": "node",
+    "moduleResolution": "nodenext",
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
-    "baseUrl": ".",
+    "types": ["node"],
     "paths": {
       "@/*": [
-        "src/*"
+        "./src/*"
       ],
       "*": [
-        "types/*"
+        "./types/*"
       ]
     },
   },
   "include": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
+    "*.ts",
+    "*.tsx",
   ],
   "exclude": [
     "node_modules"
