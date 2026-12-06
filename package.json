@@ -37,7 +37,7 @@
     "url-join": "^5.0.0",
     "vue": "3.5.47",
     "vue-filepond": "8.0.0",
-    "vuetify": "3.13.8",
+    "vuetify": "4.3.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
