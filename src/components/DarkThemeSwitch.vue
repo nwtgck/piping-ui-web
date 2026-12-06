@@ -1,24 +1,20 @@
 <template>
-  <v-switch v-model="enableDarkTheme"></v-switch>
+  <v-switch v-model="darkTheme" density="compact" color="primary" hide-details />
 </template>
 
-<script lang="ts">
-import Vue from 'vue';
+<script setup lang="ts">
+import {computed} from 'vue';
+import {VSwitch} from 'vuetify/components';
+import {useTheme} from 'vuetify';
 import {enableDarkTheme} from "@/states/enableDarkTheme";
 
-export default Vue.extend({
-  computed: {
-    enableDarkTheme: {
-      get () {
-        return enableDarkTheme.value;
-      },
-      set (v: boolean) {
-        enableDarkTheme.value = v;
-        // Enable dark theme
-        // NOTE: `this.$vuetify.theme.dark` is not available in Composition API
-        this.$vuetify.theme.dark = v;
-      },
-    },
-  }
+const theme = useTheme();
+const darkTheme = computed({
+  get: () => enableDarkTheme.value,
+  set: (v: boolean) => {
+    enableDarkTheme.value = v;
+    // Enable dark theme
+    theme.change(v ? 'dark' : 'light');
+  },
 });
 </script>

@@ -1,45 +1,45 @@
 <template>
-  <v-expansion-panel ref="rootElement" active="true">
-    <v-expansion-panel-header :disable-icon-rotate="isDoneUpload || hasError">
-      <span>{{ strings?.['upload'] }} #{{ composedProps.uploadNo }}</span>
+  <v-expansion-panel ref="rootElement" :value="`upload-${composedProps.uploadNo}`">
+    <v-expansion-panel-title>
+      <span class="flex-grow-1">{{ strings?.['upload'] }} #{{ composedProps.uploadNo }}</span>
       <!-- Percentage -->
       {{ isReadyToUpload ? progressPercentage && `${progressPercentage.toFixed(2)} %` : '' }}
-      <template v-slot:actions>
-        <v-icon :color="headerIconColor" style="margin-left: 0.3em">
-          {{ headerIcon }}
-        </v-icon>
+      <template v-slot:actions="{ expanded }">
+        <v-icon :icon="expanded && headerIcon === mdiChevronDown ? mdiChevronUp : headerIcon"
+                :color="headerIconColor"
+                style="margin-left: 0.3em" />
       </template>
-    </v-expansion-panel-header>
-    <v-expansion-panel-content>
+    </v-expansion-panel-title>
+    <v-expansion-panel-text eager>
 
-      <v-alert type="info" v-if="composedProps.protection.type === 'passwordless' && verificationStep.type === 'initial'" :color="canceled ? 'grey' : undefined">
+      <v-alert type="info" class="mb-4" v-if="composedProps.protection.type === 'passwordless' && verificationStep.type === 'initial'" :color="canceled ? 'grey' : undefined">
         <span>{{ strings?.['waiting_for_receiver'] }}</span>
       </v-alert>
 
       <template v-if="composedProps.protection.type === 'passwordless' && !composedProps.protection.alwaysSendVerify && verificationStep.type === 'verification_code_arrived'">
         <VerificationCode :value="verificationStep.verificationCode" :color="canceled ? 'grey' : undefined"/>
 
-        <v-layout>
-          <v-flex xs6>
+        <div class="d-flex">
+          <div class="w-50">
             <v-btn :color="canceled ? 'grey' : 'success'"
                    :disabled="composedProps.protection.alwaysSendVerify || canceled"
                    @click="verify(true)"
+                   :prepend-icon="mdiCheck"
                    block
                    data-testid="passwordless_verified_button">
-              <v-icon left dark>{{ mdiCheck }}</v-icon>
               {{ strings?.['passwordless_verified'] }}
             </v-btn>
-          </v-flex>
-          <v-flex xs6>
+          </div>
+          <div class="w-50">
             <v-btn :color="canceled ? 'grey' : 'error'"
                    :disabled="canceled"
                    @click="verify(false)"
+                   :prepend-icon="mdiCancel"
                    block>
-              <v-icon left dark>{{ mdiCancel }}</v-icon>
               {{ strings?.['cancel'] }}
             </v-btn>
-          </v-flex>
-        </v-layout>
+          </div>
+        </div>
       </template>
 
       <div v-show="isCompressing">
@@ -47,7 +47,7 @@
           {{ strings?.['compressing'] }}
         </div>
         <!-- Compression progress bar -->
-        <v-progress-linear indeterminate />
+        <v-progress-linear color="primary" indeterminate />
       </div>
 
       <div v-show="isNonStreamingEncrypting">
@@ -55,24 +55,24 @@
           {{ strings?.['encrypting'] }}
         </div>
         <!-- Encryption progress bar -->
-        <v-progress-linear indeterminate />
+        <v-progress-linear color="primary" indeterminate />
       </div>
 
       <div v-show="isReadyToUpload">
         <!-- loaded of total -->
-        <v-tooltip bottom>
-          <template v-slot:activator="{ on }">
-            <div style="text-align: center" v-on="on">
+        <v-tooltip location="bottom">
+          <template v-slot:activator="{ props: activatorProps }">
+            <div style="text-align: center" v-bind="activatorProps">
               {{ `${readableBytesString(progressSetting.loadedBytes, 1)}${ progressSetting.totalBytes === undefined ? "" : ` of ${readableBytesString(progressSetting.totalBytes, 1)}` }` }}
             </div>
           </template>
           <span>{{ `${progressSetting.loadedBytes}${ progressSetting.totalBytes === undefined ? "" : ` of ${progressSetting.totalBytes}` }` }}</span>
         </v-tooltip>
         <!-- Upload progress bar -->
-        <v-progress-linear :value="progressPercentage" :color="canceled ? 'grey' : undefined" :indeterminate="!canceled && progressSetting.totalBytes === undefined"/>
+        <v-progress-linear :model-value="progressPercentage ?? 0" :color="canceled ? 'grey' : 'primary'" :indeterminate="!canceled && progressSetting.totalBytes === undefined"/>
       </div>
 
-      <v-simple-table class="text-left">
+      <v-table class="text-left">
         <tbody>
         <tr v-if="composedProps.protection.type === 'passwordless'" class="text-left">
           <td>{{ strings?.['server'] }}</td>
@@ -91,27 +91,29 @@
           <td>{{ pipingUiAuthVerificationCode }}</td>
         </tr>
         </tbody>
-      </v-simple-table>
+      </v-table>
 
       <div v-if="isCancelable" style="text-align: right">
         <!-- Cancel button -->
         <v-btn color="warning"
-               outlined
+               variant="outlined"
                class="ma-2 justify-end"
                @click="cancel()">
-          <v-icon >{{ mdiCloseCircle }}</v-icon>
+          <v-icon :icon="mdiCloseCircle" />
           {{ strings?.['cancel'] }}
         </v-btn>
       </div>
 
       <v-alert type="error"
-               outlined
-               v-html="errorMessage"
-               :value="hasError" />
+               class="mb-4"
+               variant="outlined"
+               :model-value="hasError">
+        <span v-html="errorMessage"></span>
+      </v-alert>
 
       <UpdateAppButton v-if="showsUpdateAppButton" />
 
-    </v-expansion-panel-content>
+    </v-expansion-panel-text>
   </v-expansion-panel>
 
 </template>
@@ -131,13 +133,14 @@ export type DataUploaderProps = {
 
 <script setup lang="ts">
 /* eslint-disable */
-import Vue, {computed, onMounted, ref, watch} from "vue";
+import {computed, onMounted, ref, watch, defineAsyncComponent, type ComponentPublicInstance} from "vue";
+import {VAlert, VBtn, VExpansionPanel, VExpansionPanelText, VExpansionPanelTitle, VIcon, VProgressLinear, VTable, VTooltip} from 'vuetify/components';
 import urlJoin from 'url-join';
 import {blobToReadableStream} from "binconv/dist/src/blobToReadableStream";
 import * as openPgpUtils from '@/utils/openpgp-utils';
 import {pipingUiScrollTo} from "@/piping-ui-utils/pipingUiScrollTo";
 import * as pipingUiRobust from "@/piping-ui-robust";
-import {mdiAlert, mdiCancel, mdiCheck, mdiChevronDown, mdiCloseCircle} from "@mdi/js";
+import {mdiAlert, mdiCancel, mdiCheck, mdiChevronDown, mdiChevronUp, mdiCloseCircle} from "@mdi/js";
 import VerificationCode from "@/components/VerificationCode.vue";
 import * as pipingUiAuth from "@/piping-ui-auth";
 import {readableBytesString} from "@/utils/readableBytesString";
@@ -151,7 +154,7 @@ import {ecdsaP384SigningKeyPairPromise} from "@/states/ecdsaP384SigningKeyPairPr
 import { fileTypeFromBlob } from 'file-type';
 import {shouldUpdateApp} from "@/piping-ui-utils/shouldUpdateApp";
 
-const UpdateAppButton = () => import('@/components/UpdateAppButton.vue');
+const UpdateAppButton = defineAsyncComponent(() => import('@/components/UpdateAppButton.vue'));
 
 const props = defineProps<{ composedProps: DataUploaderProps }>();
 
@@ -266,7 +269,7 @@ const makePlainBodyPromise: Promise<
   };
 })();
 
-const rootElement = ref<Vue>();
+const rootElement = ref<ComponentPublicInstance>();
 
 // NOTE: Automatically upload when mounted
 onMounted(async () => {
@@ -495,7 +498,3 @@ function getReadableStreamWithProgress(baseStream: ReadableStream<Uint8Array>, b
   });
 }
 </script>
-
-<style scoped>
-
-</style>

@@ -9,11 +9,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Chrome 103 and Firefox 113 are the oldest versions with DecompressionStream('deflate-raw') for ZIP inspection in file-type.
+          # ZIP inspection in file-type uses DecompressionStream('deflate-raw') (Chrome 103 and Firefox 113).
+          # Vuetify uses :has() to find focus targets, so the browser minimum is Chrome 105 and Firefox 121.
 
           # [Purposes]
-          # fetch() upload streaming: Chrome 134 when the Piping Server probe succeeds
-          # Non fetch()-upload streaming: Chrome 103 and Firefox
+          # fetch() upload streaming: Chrome when the Piping Server probe succeeds
+          # Non fetch()-upload streaming: Firefox and any browser where the probe fails
           # Streaming download: All browsers with e2e_service_worker_disable=false
           # Non-streaming download: e2e_service_worker_disable=true
           # Fallback to posting chunks of ReadableStream over MessageChannel: previously covered by Chrome 84.
@@ -24,19 +25,19 @@ jobs:
           - e2e_docker_image_fragment: chrome:134.0
             e2e_service_worker_disable: false
             e2e_block_popup: false
-          - e2e_docker_image_fragment: chrome:103.0-20220726
+          - e2e_docker_image_fragment: chrome:105.0-20220831
             e2e_service_worker_disable: false
             e2e_block_popup: false
           - e2e_docker_image_fragment: firefox:136.0
             e2e_service_worker_disable: false
             e2e_block_popup: false
-          - e2e_docker_image_fragment: firefox:113.0-20250515
+          - e2e_docker_image_fragment: firefox:121.0-20250414
             e2e_service_worker_disable: false
             e2e_block_popup: false
           - e2e_docker_image_fragment: firefox:136.0
             e2e_service_worker_disable: true
             e2e_block_popup: false
-          - e2e_docker_image_fragment: firefox:113.0-20250515
+          - e2e_docker_image_fragment: firefox:121.0-20250414
             e2e_service_worker_disable: true
             e2e_block_popup: false
           - e2e_docker_image_fragment: firefox:136.0

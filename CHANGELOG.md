@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-06
+### Changed
+- Update dependencies
+- The interface now requires Chrome or Edge 105+, Firefox 121+ (ESR 128+), or Safari 15.4+.
+
 ## [0.18.0] - 2026-12-05
 ### Changed
 - Update dependencies
@@ -493,7 +498,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ### Added
 - First release
 
-[Unreleased]: https://github.com/nwtgck/piping-ui-web/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/nwtgck/piping-ui-web/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/nwtgck/piping-ui-web/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/nwtgck/piping-ui-web/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/nwtgck/piping-ui-web/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/nwtgck/piping-ui-web/compare/v0.16.1...v0.16.2

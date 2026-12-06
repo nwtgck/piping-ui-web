@@ -12,29 +12,31 @@ export function getActions(driver: webdriver.WebDriver) {
       await fileInput.sendKeys(path);
     },
     async inputSecretPath(path: string) {
-      const secretPathClearButton = driver.findElement(webdriver.By.css("[data-testid=secret_path_input] ~ * [aria-label='Clear Secret path']"));
+      const secretPathField = driver.findElement(webdriver.By.css("[data-testid=secret_path_input]"));
+      const secretPathInput = secretPathField.findElement(webdriver.By.css("input"));
+      await secretPathInput.click();
+      const secretPathClearButton = secretPathField.findElement(webdriver.By.css("[aria-label='Clear Secret path']"));
       await secretPathClearButton.click();
-      const secretPathInput = driver.findElement(webdriver.By.css("[data-testid=secret_path_input]"));
       await secretPathInput.sendKeys(path);
     },
     async togglePasswordlessSwitch() {
-      const passwordlessSwitch = driver.findElement(webdriver.By.css("[data-testid=passwordless_switch]"));
+      const passwordlessSwitch = driver.findElement(webdriver.By.css("[data-testid=passwordless_switch] input[type=checkbox]"));
       // NOTE: e.click() causes "Element <input id="..." type="checkbox"> is not clickable at point because another element <div class="..."> obscures it"
       await nativeClick(driver, passwordlessSwitch);
     },
     async togglePasswordlessSendAndVerifySwitch() {
-      const passwordlessSendAndVerifySwitch = driver.findElement(webdriver.By.css("[data-testid=passwordless_send_and_verify_switch]"));
+      const passwordlessSendAndVerifySwitch = driver.findElement(webdriver.By.css("[data-testid=passwordless_send_and_verify_switch] input[type=checkbox]"));
       // NOTE: e.click() causes "Element <input id="..." type="checkbox"> is not clickable at point because another element <div class="..."> obscures it"
       await nativeClick(driver, passwordlessSendAndVerifySwitch);
     },
     async togglePasswordSwitch() {
-      const passwordSwitchLocator = webdriver.By.css("[data-testid=password_switch]");
+      const passwordSwitchLocator = webdriver.By.css("[data-testid=password_switch] input[type=checkbox]");
       const passwordSwitch = await driver.wait(webdriver.until.elementLocated(passwordSwitchLocator), 10000);
       // NOTE: passwordSwitch.click() causes "Element <input id="..." type="checkbox"> is not clickable at point because another element <div class="..."> obscures it"
       await nativeClick(driver, passwordSwitch);
     },
     async inputPassword(password: string) {
-      const passwordInput = driver.findElement(webdriver.By.css("[data-testid=password_input]"));
+      const passwordInput = driver.findElement(webdriver.By.css("[data-testid=password_input] input"));
       await passwordInput.sendKeys(password);
     },
     async clickSendButton() {
