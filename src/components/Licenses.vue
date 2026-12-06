@@ -33,39 +33,19 @@
   </v-card>
 </template>
 
-<script lang="ts">
-import {defineComponent} from "vue";
+<script setup lang="ts">
 import {VBtn, VCard, VCardActions, VCardText, VCardTitle, VDivider, VListItem, VListItemSubtitle, VListItemTitle} from 'vuetify/components';
 import licenses from '@/licenses.json';
 import {strings} from "@/strings/strings";
 
-export default defineComponent({
-  components: {
-    VBtn,
-    VCard,
-    VCardActions,
-    VCardText,
-    VCardTitle,
-    VDivider,
-    VListItem,
-    VListItemSubtitle,
-    VListItemTitle,
-  },
-  emits: ['close'],
-  setup() {
-    function removeLibVersion(libName: string): string {
-      const idx = libName.lastIndexOf('@');
-      if (idx === -1) {
-        return libName;
-      } else {
-        return libName.substring(0, idx);
-      }
-    }
-    return {
-      licenses,
-      strings,
-      removeLibVersion,
-    }
+defineEmits(['close']);
+
+function removeLibVersion(libName: string): string {
+  const idx = libName.lastIndexOf('@');
+  if (idx === -1) {
+    return libName;
+  } else {
+    return libName.substring(0, idx);
   }
-});
+}
 </script>

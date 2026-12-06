@@ -67,8 +67,8 @@
   </v-card>
 </template>
 
-<script lang="ts">
-import {computed, defineComponent} from "vue";
+<script setup lang="ts">
+import {computed} from "vue";
 import {VCard, VDivider, VList, VListItem, VListItemSubtitle, VListItemTitle, VSelect, VSwitch} from 'vuetify/components';
 import {strings} from "@/strings/strings";
 import {language} from "@/states/language";
@@ -82,44 +82,19 @@ import {faGithub} from "@fortawesome/free-brands-svg-icons";
 // Available languages
 type Language = 'en' | 'ja';
 
-export default defineComponent({
-  components: {
-    VCard,
-    VDivider,
-    VList,
-    VListItem,
-    VListItemSubtitle,
-    VListItemTitle,
-    VSelect,
-    VSwitch,
-    DarkThemeSwitch,
-    FontAwesomeIcon,
-  },
-  emits: ['open-licenses'],
-  setup() {
-    const availableLanguages: {lang: Language, str: string}[] = [
-      {lang: 'en', str: 'English'},
-      {lang: 'ja', str: '日本語'},
-    ];
-    // Keep the field empty when the browser locale is not one of the available choices.
-    const selectedLanguage = computed({
-      get: () => availableLanguages.find(({lang}) => lang === language.value)?.lang ?? null,
-      set: (value: Language | null) => {
-        if (value !== null) {
-          language.value = value;
-        }
-      },
-    });
+defineEmits(['open-licenses']);
 
-    return {
-      availableLanguages,
-      strings,
-      selectedLanguage,
-      recordsServerUrlHistory,
-      recordsSecretPathHistory,
-      forceDisableStreamingUpload,
-      faGithub,
-    };
+const availableLanguages: {lang: Language, str: string}[] = [
+  {lang: 'en', str: 'English'},
+  {lang: 'ja', str: '日本語'},
+];
+// Keep the field empty when the browser locale is not one of the available choices.
+const selectedLanguage = computed({
+  get: () => availableLanguages.find(({lang}) => lang === language.value)?.lang ?? null,
+  set: (value: Language | null) => {
+    if (value !== null) {
+      language.value = value;
+    }
   },
 });
 </script>

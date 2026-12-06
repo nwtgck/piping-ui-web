@@ -1,6 +1,6 @@
 <template>
   <file-pond @updatefiles="updateFiles"
-             ref="filePond"
+             ref="filePondRef"
              :label-idle="labelIdle"
              :allow-multiple="true"
              :allow-paste="true"
@@ -9,8 +9,7 @@
 </template>
 
 <script lang="ts">
-import {defineAsyncComponent, defineComponent, type ComponentOptions, type PropType} from "vue";
-import {type FilePond as FilePondInstance, type FilePondFile} from "filepond";
+import {defineAsyncComponent, type ComponentOptions} from "vue";
 
 const FilePond = defineAsyncComponent(async () => {
   const {default: vueFilePond} = await import('vue-filepond');
@@ -24,32 +23,30 @@ const FilePond = defineAsyncComponent(async () => {
 });
 
 (async () => require('filepond/dist/filepond.min.css'))();
+</script>
 
-export default defineComponent({
-  components: {
-    FilePond,
-  },
-  props: {
-    modelValue: Array as PropType<FilePondFile[]>,
-    labelIdle: String,
-  },
-  emits: {
-    "update:modelValue": (files: FilePondFile[]) => Array.isArray(files),
-  },
-  watch: {
-    modelValue(files) {
-      if (files?.length === 0) {
-        const filePond = this.$refs.filePond as FilePondInstance | undefined;
-        if (filePond?.getFiles?.().length) {
-          filePond.removeFiles();
-        }
-      }
-    }
-  },
-  methods: {
-    updateFiles(files: FilePondFile[]) {
-      this.$emit("update:modelValue", files);
-    },
-  },
+<script setup lang="ts">
+import {ref, watch, type PropType} from "vue";
+import {type FilePond as FilePondInstance, type FilePondFile} from "filepond";
+
+const props = defineProps({
+  modelValue: Array as PropType<FilePondFile[]>,
+  labelIdle: String,
 });
+
+const emit = defineEmits({
+  "update:modelValue": (files: FilePondFile[]) => Array.isArray(files),
+});
+
+const filePondRef = ref<FilePondInstance>();
+
+watch(() => props.modelValue, (files) => {
+  if (files?.length === 0 && filePondRef.value?.getFiles?.().length) {
+    filePondRef.value.removeFiles();
+  }
+});
+
+function updateFiles(files: FilePondFile[]) {
+  emit("update:modelValue", files);
+}
 </script>
