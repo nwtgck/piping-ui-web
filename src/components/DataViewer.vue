@@ -1,18 +1,18 @@
 <template>
-  <v-expansion-panel ref="rootElement">
-    <v-expansion-panel-header :disable-icon-rotate="isDoneDownload || hasError">
-      <span>{{ strings?.['view_in_viewer'] }} #{{ composedProps.viewNo }}</span>
+  <v-expansion-panel ref="rootElement" :value="`view-${composedProps.viewNo}`">
+    <v-expansion-panel-title>
+      <span class="flex-grow-1">{{ strings?.['view_in_viewer'] }} #{{ composedProps.viewNo }}</span>
       <!-- Percentage -->
       {{ progressPercentage ? `${progressPercentage.toFixed(2)} %` : "" }}
-      <template v-slot:actions>
-        <v-icon :color="headerIconColor" style="margin-left: 0.3em">
-          {{ headerIcon}}
-        </v-icon>
+      <template #actions="{ expanded }">
+        <v-icon :icon="expanded && headerIcon === mdiChevronDown ? mdiChevronUp : headerIcon"
+                :color="headerIconColor"
+                style="margin-left: 0.3em" />
       </template>
-    </v-expansion-panel-header>
-    <v-expansion-panel-content>
+    </v-expansion-panel-title>
+    <v-expansion-panel-text eager>
 
-      <v-alert type="info" v-if="composedProps.protection.type === 'passwordless' && verificationStep.type === 'initial'" :color="canceled ? 'grey' : undefined">
+      <v-alert type="info" class="mb-4" v-if="composedProps.protection.type === 'passwordless' && verificationStep.type === 'initial'" :color="canceled ? 'grey' : undefined">
         <span style="">{{ strings?.['waiting_for_sender'] }}</span>
       </v-alert>
 
@@ -20,11 +20,11 @@
                         :value="verificationStep.verificationCode" :color="canceled ? 'grey' : undefined"/>
 
       <!-- NOTE: Don't use v-if because the "sibling" element uses "ref" and the ref is loaded in mounted(), but don't know why "sibling" affects. -->
-      <span v-show="isReadyToDownload">
+      <div v-show="isReadyToDownload">
         <!-- loaded of total -->
-        <v-tooltip bottom>
-          <template v-slot:activator="{ on }">
-            <div style="text-align: center" v-on="on">
+        <v-tooltip location="bottom">
+          <template #activator="{ props: activatorProps }">
+            <div style="text-align: center" v-bind="activatorProps">
               {{ readableBytesString(progressSetting.loadedBytes, 1) }}{{ !progressSetting.totalBytes ? "" : ` of ${readableBytesString(progressSetting.totalBytes, 1)}` }}
             </div>
           </template>
@@ -32,20 +32,20 @@
         </v-tooltip>
 
           <!-- Progress bar -->
-        <v-progress-linear :value="progressPercentage"
+        <v-progress-linear :model-value="progressPercentage ?? 0"
                            :indeterminate="progressPercentage === null && !canceled && !hasError"
-                           :color="canceled ? 'grey' : undefined" />
-      </span>
+                           :color="canceled ? 'grey' : 'primary'" />
+      </div>
 
       <div v-show="isDecrypting">
         <div style="text-align: center">
           {{ strings?.['decrypting'] }}
         </div>
         <!-- Decryption progress bar -->
-        <v-progress-linear indeterminate />
+        <v-progress-linear color="primary" indeterminate />
       </div>
 
-      <v-simple-table class="text-left">
+      <v-table class="text-left">
         <tbody>
         <tr v-if="composedProps.protection.type === 'passwordless'" class="text-left">
           <td>{{ strings?.['server'] }}</td>
@@ -64,13 +64,14 @@
           <td>{{ pipingUiAuthVerificationCode }}</td>
         </tr>
         </tbody>
-      </v-simple-table>
+      </v-table>
 
       <!-- NOTE: The reason why don't use .protection.type === 'password' is that a user may forget to check "Protect with password" despite the data is encrypted with a password -->
       <div v-if="composedProps.protection.type !== 'passwordless' && isDoneDownload">
-        <v-layout>
+        <div class="d-flex align-center">
           <v-switch v-model="enablePasswordReinput"
                     inset
+                    density="comfortable"
                     :label="strings?.['reinput_password']"
                     color="blue"
                     style="padding-left: 0.5em;"/>
@@ -79,21 +80,21 @@
                         v-model="password"
                         :type="showsPassword ? 'text' : 'password'"
                         :label="strings?.['password']"
-                        :append-icon="showsPassword ? mdiEye : mdiEyeOff"
-                        @click:append="showsPassword = !showsPassword"
+                        :append-inner-icon="showsPassword ? mdiEye : mdiEyeOff"
+                        @click:append-inner="showsPassword = !showsPassword"
                         single-line
                         style="margin-left: 0.5em;"
-                        outlined/>
-        </v-layout>
+                        variant="outlined"/>
+        </div>
         <div v-if="enablePasswordReinput" style="text-align: right">
           <v-btn color="primary"
-                 text
+                 variant="text"
                  @click="decryptIfNeedAndViewBlob(password)">
             <v-icon >{{ mdiKey }}</v-icon>
             {{ strings?.['unlock'] }}
           </v-btn>
           <v-btn color="primary"
-                 text
+                 variant="text"
                  @click="viewRaw()">
             <v-icon >{{ mdiFeatureSearchOutline }}</v-icon>
             {{ strings?.['view_raw'] }}
@@ -120,9 +121,9 @@
       <!-- NOTE: Don't use v-if because the inner uses "ref" and the ref is loaded in mounted()-->
       <div v-show="linkifiedTextAsHtml !== ''" style="text-align: center">
         <div style="text-align: right">
-          <v-tooltip v-model="showsCopied" bottom>
-            <template v-slot:activator="{}">
-              <v-btn @click="copyToClipboard()" style="background-color: #dcdcdc; margin-bottom: 0.3em;">
+          <v-tooltip v-model="showsCopied" location="bottom" :open-on-hover="false" :open-on-focus="false">
+            <template #activator="{ props: activatorProps }">
+              <v-btn v-bind="activatorProps" @click="copyToClipboard()" style="background-color: #dcdcdc; margin-bottom: 0.3em;">
                 <!-- (from: https://iconify.design/icon-sets/octicon/clippy.html) -->
                 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" aria-hidden="true" focusable="false" width="1.5em" height="1.5em" style="-ms-transform: rotate(360deg); -webkit-transform: rotate(360deg); transform: rotate(360deg);" preserveAspectRatio="xMidYMid meet" viewBox="0 0 14 16"><path fill-rule="evenodd" d="M2 13h4v1H2v-1zm5-6H2v1h5V7zm2 3V8l-3 3 3 3v-2h5v-2H9zM4.5 9H2v1h2.5V9zM2 12h2.5v-1H2v1zm9 1h1v2c-.02.28-.11.52-.3.7-.19.18-.42.28-.7.3H1c-.55 0-1-.45-1-1V4c0-.55.45-1 1-1h3c0-1.11.89-2 2-2 1.11 0 2 .89 2 2h3c.55 0 1 .45 1 1v5h-1V6H1v9h10v-2zM2 5h8c0-.55-.45-1-1-1H8c-.55 0-1-.45-1-1s-.45-1-1-1-1 .45-1 1-.45 1-1 1H3c-.55 0-1 .45-1 1z" fill="#000000"/></svg>
               </v-btn>
@@ -136,7 +137,7 @@
       <div v-if="isCancelable" style="text-align: right">
         <!-- Cancel button -->
         <v-btn color="warning"
-               outlined
+               variant="outlined"
                class="ma-2 justify-end"
                @click="cancel()">
           <v-icon >{{ mdiCloseCircle }}</v-icon>
@@ -155,14 +156,15 @@
       </v-btn>
 
       <v-alert type="error"
-               outlined
-               :value="hasError">
+               class="mb-4"
+               variant="outlined"
+               :model-value="hasError">
         {{ errorMessage }}
       </v-alert>
 
       <UpdateAppButton v-if="showsUpdateAppButton" />
 
-    </v-expansion-panel-content>
+    </v-expansion-panel-text>
   </v-expansion-panel>
 
 </template>
@@ -180,6 +182,7 @@ export type DataViewerProps = {
 
 <script setup lang="ts">
 import {ref, computed, watch, onMounted, defineAsyncComponent, type ComponentPublicInstance} from "vue";
+import {VAlert, VBtn, VExpansionPanel, VExpansionPanelText, VExpansionPanelTitle, VIcon, VProgressLinear, VSwitch, VTable, VTextField, VTooltip} from 'vuetify/components';
 import urlJoin from 'url-join';
 import linkifyStr from "linkify-string";
 const FileSaverAsync = () => import('file-saver').then(p => p.default);
@@ -188,7 +191,7 @@ import { fileTypeFromBlob, fileTypeFromStream } from 'file-type';
 import {blobToUint8Array} from 'binconv/dist/src/blobToUint8Array';
 import {readableStreamToBlob} from "binconv";
 import {blobToReadableStream} from 'binconv/dist/src/blobToReadableStream';
-import {mdiAlert, mdiCheck, mdiChevronDown, mdiContentSave, mdiCloseCircle, mdiEye, mdiEyeOff, mdiKey, mdiFeatureSearchOutline} from "@mdi/js";
+import {mdiAlert, mdiCheck, mdiChevronDown, mdiChevronUp, mdiContentSave, mdiCloseCircle, mdiEye, mdiEyeOff, mdiKey, mdiFeatureSearchOutline} from "@mdi/js";
 import * as pipingUiRobust from "@/piping-ui-robust";
 
 import * as openPgpUtils from '@/utils/openpgp-utils';

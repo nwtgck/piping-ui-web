@@ -1,18 +1,18 @@
 <template>
-  <v-expansion-panel ref="rootElement">
-    <v-expansion-panel-header :disable-icon-rotate="isDoneDownload || hasError">
-      <span>{{ strings?.['download_in_downloader'] }} #{{ composedProps.downloadNo }}</span>
+  <v-expansion-panel ref="rootElement" :value="`download-${composedProps.downloadNo}`">
+    <v-expansion-panel-title>
+      <span class="flex-grow-1">{{ strings?.['download_in_downloader'] }} #{{ composedProps.downloadNo }}</span>
       <!-- Percentage -->
       {{ progressPercentage ? `${progressPercentage.toFixed(2)} %` : "" }}
-      <template v-slot:actions>
-        <v-icon :color="headerIconColor" style="margin-left: 0.3em">
-          {{ headerIcon}}
-        </v-icon>
+      <template #actions="{ expanded }">
+        <v-icon :icon="expanded && headerIcon === mdiChevronDown ? mdiChevronUp : headerIcon"
+                :color="headerIconColor"
+                style="margin-left: 0.3em" />
       </template>
-    </v-expansion-panel-header>
-    <v-expansion-panel-content>
+    </v-expansion-panel-title>
+    <v-expansion-panel-text eager>
 
-      <v-alert type="info" v-if="composedProps.protection.type === 'passwordless' && verificationStep.type === 'initial'">
+      <v-alert type="info" class="mb-4" v-if="composedProps.protection.type === 'passwordless' && verificationStep.type === 'initial'">
         <span style="">{{ strings?.['waiting_for_sender'] }}</span>
       </v-alert>
 
@@ -20,11 +20,11 @@
                         :value="verificationStep.verificationCode"/>
 
       <!-- NOTE: Don't use v-if because the "sibling" element uses "ref" and the ref is loaded in mounted(), but don't know why "sibling" affects. -->
-      <span v-show="showsProgressBar">
+      <div v-show="showsProgressBar">
         <!-- loaded of total -->
-        <v-tooltip bottom>
-          <template v-slot:activator="{ on }">
-            <div style="text-align: center" v-on="on">
+        <v-tooltip location="bottom">
+          <template #activator="{ props: activatorProps }">
+            <div style="text-align: center" v-bind="activatorProps">
               {{ readableBytesString(progressSetting.loadedBytes, 1) }}{{ !progressSetting.totalBytes ? "" : ` of ${readableBytesString(progressSetting.totalBytes, 1)}` }}
             </div>
           </template>
@@ -32,12 +32,12 @@
         </v-tooltip>
 
         <!-- Progress bar -->
-        <v-progress-linear :value="progressPercentage"
+        <v-progress-linear :model-value="progressPercentage ?? 0"
                            :indeterminate="progressPercentage === null && !canceled && !hasError"
-                           :color="canceled ? 'grey' : undefined" />
-      </span>
+                           :color="canceled ? 'grey' : 'primary'" />
+      </div>
 
-      <v-simple-table class="text-left">
+      <v-table class="text-left">
         <tbody>
         <tr v-if="composedProps.protection.type === 'passwordless'" class="text-left">
           <td>{{ strings?.['server'] }}</td>
@@ -56,11 +56,12 @@
           <td>{{ pipingUiAuthVerificationCode }}</td>
         </tr>
         </tbody>
-      </v-simple-table>
+      </v-table>
 
       <v-alert type="error"
-               outlined
-               :value="hasError">
+               class="mb-4"
+               variant="outlined"
+               :model-value="hasError">
         {{ errorMessage }}
       </v-alert>
 
@@ -72,13 +73,13 @@
           <v-card-text>{{ strings?.['browser_may_have_blocked_download'] }}</v-card-text>
           <v-card-actions>
             <v-spacer></v-spacer>
-            <v-btn color="primary" outlined @click="openRetryDownload = false">{{ strings?.['retry_download_dialog_no'] }}</v-btn>
+            <v-btn color="primary" variant="outlined" @click="openRetryDownload = false">{{ strings?.['retry_download_dialog_no'] }}</v-btn>
             <!-- NOTE: tag="a" is important. This element will be injected href and download attributes. -->
-            <v-btn ref="retry_download_button" tag="a" @click="openRetryDownload = false" color="primary" outlined data-testid="retry_download_button">{{ strings?.['retry_download_dialog_yes'] }}</v-btn>
+            <v-btn ref="retry_download_button" tag="a" @click="openRetryDownload = false" color="primary" variant="outlined" data-testid="retry_download_button">{{ strings?.['retry_download_dialog_yes'] }}</v-btn>
           </v-card-actions>
         </v-card>
       </v-dialog>
-    </v-expansion-panel-content>
+    </v-expansion-panel-text>
   </v-expansion-panel>
 </template>
 
@@ -97,8 +98,9 @@ export type DataDownloaderProps = {
 /* eslint-disable */
 
 import {ref, computed, onMounted, nextTick, defineAsyncComponent, type ComponentPublicInstance} from "vue";
+import {VAlert, VBtn, VCard, VCardActions, VCardText, VCardTitle, VDialog, VExpansionPanel, VExpansionPanelText, VExpansionPanelTitle, VIcon, VProgressLinear, VSpacer, VTable, VTooltip} from 'vuetify/components';
 import urlJoin from 'url-join';
-import {mdiAlert, mdiCheck, mdiChevronDown, mdiCloseCircle} from "@mdi/js";
+import {mdiAlert, mdiCheck, mdiChevronDown, mdiChevronUp, mdiCloseCircle} from "@mdi/js";
 import {pipingUiScrollTo} from "@/piping-ui-utils/pipingUiScrollTo";
 import * as pipingUiRobust from "@/piping-ui-robust";
 import VerificationCode from "@/components/VerificationCode.vue";

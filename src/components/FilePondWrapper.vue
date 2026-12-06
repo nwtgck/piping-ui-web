@@ -1,6 +1,5 @@
 <template>
-  <file-pond :value="value"
-             @input="input"
+  <file-pond @updatefiles="updateFiles"
              ref="filePond"
              :label-idle="labelIdle"
              :allow-multiple="true"
@@ -10,10 +9,19 @@
 </template>
 
 <script lang="ts">
-import {defineAsyncComponent, defineComponent, type PropType} from "vue";
-import {type FilePondFile} from "filepond";
+import {defineAsyncComponent, defineComponent, type ComponentOptions, type PropType} from "vue";
+import {type FilePond as FilePondInstance, type FilePondFile} from "filepond";
 
-const FilePond = defineAsyncComponent(() => import('vue-filepond').then(vueFilePond => vueFilePond.default()));
+const FilePond = defineAsyncComponent(async () => {
+  const {default: vueFilePond} = await import('vue-filepond');
+  // vue-filepond's declaration still uses the Vue 2 ComponentOptions type parameters.
+  const component = vueFilePond() as ComponentOptions;
+  return {
+    ...component,
+    // Vue FilePond reads this even without the file type validation plugin.
+    props: {acceptedFileTypes: [String, Array], ...component.props},
+  };
+});
 
 (async () => require('filepond/dist/filepond.min.css'))();
 
@@ -22,19 +30,25 @@ export default defineComponent({
     FilePond,
   },
   props: {
-    value: Array as PropType<FilePondFile[]>,
+    modelValue: Array as PropType<FilePondFile[]>,
     labelIdle: String,
   },
+  emits: {
+    "update:modelValue": (files: FilePondFile[]) => Array.isArray(files),
+  },
   watch: {
-    value() {
-      if (this.$props.value?.length === 0) {
-        (this.$refs.filePond as any).removeFiles();
+    modelValue(files) {
+      if (files?.length === 0) {
+        const filePond = this.$refs.filePond as FilePondInstance | undefined;
+        if (filePond?.getFiles?.().length) {
+          filePond.removeFiles();
+        }
       }
     }
   },
   methods: {
-    input(value: FilePondFile[]) {
-      this.$emit("input", value);
+    updateFiles(files: FilePondFile[]) {
+      this.$emit("update:modelValue", files);
     },
   },
 });

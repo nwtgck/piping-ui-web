@@ -1,11 +1,11 @@
 <template>
-  <v-app class="piping-app">
-    <v-app-bar app ref="appBarRef">
-      <v-toolbar-title style="margin-right: 0.6em;">
+  <v-app class="piping-ui-app">
+    <v-app-bar ref="appBarRef" :height="smAndDown ? 56 : 64">
+      <v-toolbar-title style="flex: 0 1 auto; margin-inline: 16px 0.6em;">
         <!-- Show version on app title -->
-        <v-tooltip bottom>
-          <template v-slot:activator="{ on }">
-            <span v-on="on">
+        <v-tooltip location="bottom">
+          <template #activator="{ props }">
+            <span v-bind="props">
               Piping
               <span class="font-weight-light">UI</span>
             </span>
@@ -16,7 +16,7 @@
 
       <v-spacer></v-spacer>
 
-      <v-responsive class="ma-0 pa-0" :style="{ maxWidth: `${Math.max(10, (latestPipingServerUrlWithoutProtocol ?? '').length - 1)}em` }">
+      <v-responsive class="ma-0 pa-0 overflow-visible" :style="{ maxWidth: `${Math.max(10, (latestPipingServerUrlWithoutProtocol ?? '').length - 1)}em` }">
         <v-combobox
           v-model="pipingServerUrlWithoutProtocol"
           :items="pipingServerUrlHistory"
@@ -26,36 +26,36 @@
           @keyup="setLatestPipingServerUrlWithoutProtocol($event)"
           :clearable="pipingServerUrlClearable"
           :clear-icon="mdiClose"
-          outlined
-          dense
-          class="readable-font"
-          style="margin-top: 1.6rem">
-          <template v-slot:item="{ index, item }">
-            <span class="readable-font">{{ item }}</span>
-            <div class="flex-grow-1"></div>
-            <v-list-item-action @click.stop>
-              <v-btn icon @click.stop.prevent="deleteServerUrl(item)">
-                <v-icon>{{ mdiDelete }}</v-icon>
-              </v-btn>
-            </v-list-item-action>
+          variant="outlined"
+          density="compact"
+          hide-details
+          class="readable-font">
+          <template v-slot:item="{ item, props }">
+            <v-list-item v-bind="props" role="option" class="readable-font">
+              <template #append>
+                <v-btn icon variant="text" tabindex="-1" @click.stop.prevent="deleteServerUrl(item.raw)">
+                  <v-icon>{{ mdiDelete }}</v-icon>
+                </v-btn>
+              </template>
+            </v-list-item>
           </template>
         </v-combobox>
       </v-responsive>
 
       <!-- Menu -->
-      <v-menu :close-on-content-click="false">
-        <template v-slot:activator="{ on }">
-          <v-btn icon v-on="on">
+      <v-menu :close-on-content-click="false" location="top end" origin="overlap" :offset="[smAndDown ? -8 : -4, -8]" transition="settings-menu-transition">
+        <template #activator="{ props }">
+          <v-btn icon v-bind="props" size="48">
             <v-icon>{{ mdiDotsVertical }}</v-icon>
           </v-btn>
         </template>
 
-        <MenuContent @open-licenses="licenseDialog = true" />
+        <MenuContent @open-licenses="openLicenseDialog" />
       </v-menu>
     </v-app-bar>
 
     <!--  Open source licenses -->
-    <v-dialog v-model="licenseDialog" scrollable max-width="70%">
+    <v-dialog v-model="licenseDialog" scrollable max-width="70%" max-height="90%" @after-leave="restoreLicenseDialogFocus">
       <!-- `v-if="licenseDialog"` enables to load <Licenses> asynchronously-->
       <Licenses v-if="licenseDialog" @close="licenseDialog = false"/>
     </v-dialog>
@@ -69,6 +69,8 @@
 <script setup lang="ts">
 /* eslint-disable */
 import {defineAsyncComponent, onMounted, ref, watch, type ComponentPublicInstance} from "vue";
+import {VApp, VAppBar, VBtn, VCombobox, VDialog, VIcon, VListItem, VMain, VMenu, VResponsive, VSpacer, VToolbarTitle, VTooltip} from 'vuetify/components';
+import {useDisplay} from "vuetify";
 import {VERSION} from '@/version';
 import {mdiClose, mdiDelete, mdiDotsVertical} from "@mdi/js";
 import {appBarPromiseResolverWhichShouldBeUsedInAppVue} from "@/app-bar-promise";
@@ -81,8 +83,23 @@ const MenuContent = defineAsyncComponent(() => import('@/components/MenuContent.
 const Licenses = defineAsyncComponent(() => import("@/components/Licenses.vue"));
 
 
+const {smAndDown} = useDisplay();
 const appBarRef = ref<ComponentPublicInstance>();
 const licenseDialog = ref(false);
+let focusedBeforeLicenseDialog: Element | null = null;
+
+function openLicenseDialog() {
+  focusedBeforeLicenseDialog = document.activeElement;
+  licenseDialog.value = true;
+}
+
+function restoreLicenseDialogFocus() {
+  if (focusedBeforeLicenseDialog instanceof HTMLElement) {
+    focusedBeforeLicenseDialog.focus({preventScroll: true});
+  }
+  focusedBeforeLicenseDialog = null;
+}
+
 // NOTE: Clearing input makes inputtingPipingServerUrl null
 const pipingServerUrlWithoutProtocol = ref<string | null>(pipingServerUrl.value);
 removeHttpsFromPipingServerUrl();
@@ -126,12 +143,24 @@ onMounted(() => {
 </script>
 
 <style>
-.piping-app {
+.piping-ui-app {
   /*font-family: 'Avenir', Helvetica, Arial, sans-serif;*/
   /*-webkit-font-smoothing: antialiased;*/
   /*-moz-osx-font-smoothing: grayscale;*/
   /*text-align: center;*/
   /*color: #2c3e50;*/
   padding-top: 2em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .settings-menu-transition-enter-active,
+  .settings-menu-transition-leave-active {
+    transition: opacity 200ms ease-out;
+  }
+
+  .settings-menu-transition-enter-from,
+  .settings-menu-transition-leave-to {
+    opacity: 0;
+  }
 }
 </style>

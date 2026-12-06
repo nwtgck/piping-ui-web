@@ -1,0 +1,39 @@
+.v-application a,
+.v-overlay-container a {
+  color: rgb(var(--v-theme-primary));
+}
+
+.piping-ui-app .v-expansion-panel-text__wrapper {
+  padding-top: 0;
+}
+
+/* Vuetify applies icon-color to the prepend and append icons. */
+.v-field--focused .v-field__clearable > .v-icon {
+  color: rgb(var(--v-theme-primary));
+  opacity: 1;
+}
+
+/* Keep the switch colors consistent with the light and dark palettes. */
+.v-switch .v-switch__thumb {
+  background-color: #fff;
+}
+
+.v-theme--dark .v-switch .v-switch__thumb {
+  background-color: #bdbdbd;
+}
+
+.v-switch--inset .v-selection-control--dirty .v-switch__thumb {
+  background-color: rgb(var(--v-theme-primary));
+}
+
+.v-switch--inset .v-switch__track {
+  opacity: 0.32;
+}
+
+.v-switch .v-selection-control:not(.v-selection-control--dirty) .v-switch__track {
+  background-color: rgba(var(--v-theme-on-surface), 0.38);
+}
+
+.v-theme--dark .v-switch .v-selection-control:not(.v-selection-control--dirty) .v-switch__track {
+  background-color: rgba(var(--v-theme-on-surface), 0.3);
+}

@@ -1,4 +1,4 @@
-import Vue, {defineAsyncComponent} from 'vue'
+import {createApp} from 'vue'
 import App from '@/App.vue'
 import '@/registerServiceWorker'
 import vuetify from '@/plugins/vuetify';
@@ -32,9 +32,4 @@ import constants from '@/constants';
 // NOTE: Import asynchronously because user's action should be lazy, even if not lazy, the problem is only in animation, not logic.
 import('smoothscroll-polyfill').then(smoothscroll => smoothscroll.polyfill());
 
-Vue.config.productionTip = false;
-
-new Vue({
-  vuetify,
-  render: h => h(App)
-}).$mount('#app');
+createApp(App).use(vuetify).mount('#app');

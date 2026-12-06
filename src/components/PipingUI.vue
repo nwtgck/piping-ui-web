@@ -1,17 +1,16 @@
 <template>
-  <v-layout>
-    <v-flex xs12 sm8 offset-sm2 offset-md3 md6>
-      <v-card style="padding: 1em; margin-bottom: 1em;">
+  <div class="piping-form">
+      <v-card :elevation="2" style="padding: 1em; margin-bottom: 1em;">
 
         <div style="text-align: center; margin-bottom: 1.2rem;">
-          <v-btn-toggle v-model="sendOrGet" mandatory>
-            <v-btn text value="send" data-testid="send_menu_button">
+          <v-btn-toggle v-model="sendOrGet" mandatory border divided class="send-get-toggle">
+            <v-btn variant="text" value="send" data-testid="send_menu_button">
               {{ strings?.['send'] }}
-              <v-icon right dark>{{ mdiUpload }}</v-icon>
+              <v-icon :icon="mdiUpload" :size="18" end />
             </v-btn>
-            <v-btn text value="get" data-testid="get_menu_button">
+            <v-btn variant="text" value="get" data-testid="get_menu_button">
               {{ strings?.['get'] }}
-              <v-icon right dark>{{ mdiDownload }}</v-icon>
+              <v-icon :icon="mdiDownload" :size="18" end />
             </v-btn>
           </v-btn-toggle>
         </div>
@@ -26,34 +25,38 @@
                       clearable
                       :clear-icon="mdiClose"
                       :prepend-inner-icon="mdiPencil"
+                      color="primary"
+                      icon-color
+                      glow
                       rows="2"
                       auto-grow
-                      outlined
+                      variant="outlined"
+                      class="piping-field piping-textarea"
           ></v-textarea>
         </div>
 
         <v-combobox :label="strings?.['secret_path']"
-                    v-model="secretPath"
+                    :model-value="secretPath || null"
+                    @update:model-value="secretPath = $event ?? ''"
                     :items="secretPathHistory"
                     :placeholder="strings?.['secret_path_placeholder']"
-                    ref="secret_path_ref"
                     inputmode="numeric"
-                    class="ma-0 pa-0 readable-font"
-                    outlined
+                    class="ma-0 pa-0 readable-font piping-field"
+                    variant="outlined"
+                    :return-object="false"
                     clearable
                     :clear-icon="mdiClose"
                     data-testid="secret_path_input"
         >
-          <template v-slot:item="{ index, item }">
-            <span class="readable-font">{{ item }}</span>
-            <div class="flex-grow-1"></div>
-            <v-list-item-action>
-              <v-btn icon
-                     @click.stop.prevent="deleteSecretPath(item)"
-              >
-                <v-icon>{{ mdiDelete }}</v-icon>
-              </v-btn>
-            </v-list-item-action>
+          <template v-if="secretPathHistory.length === 0" #append-inner>
+            <v-icon icon="$dropdown" />
+          </template>
+          <template v-slot:item="{ item, props }">
+            <v-list-item v-bind="props" role="option" class="readable-font">
+              <template #append>
+                <v-btn :icon="mdiDelete" variant="text" aria-label="Delete" tabindex="-1" @click.stop="deleteSecretPath(item.raw)" />
+              </template>
+            </v-list-item>
           </template>
         </v-combobox>
 
@@ -65,88 +68,84 @@
                     @click="secretPath = suggestedSecretPath"
                     class="ma-0 readable-font"
                     label
-                    outlined
-                    style="font-size: 1em;"
+                    variant="outlined"
+                    style="font-size: 1em; border-color: rgba(var(--v-border-color), var(--v-border-opacity));"
             >
               {{ suggestedSecretPath }}
             </v-chip>
           </template>
-          <v-btn v-if="shouldBeRemoved.latestSecretPath !== halfWidthLatestSecretPath"
+          <v-btn v-if="secretPath !== halfWidthLatestSecretPath"
                  @click="secretPath = halfWidthLatestSecretPath"
                  color="warning"
-                 outlined
+                 variant="outlined"
                  style="margin-left: 1rem; text-transform: none">
-            <v-icon left>{{ mdiAlert }}</v-icon>
-            {{ strings?.['make_half_width'](shouldBeRemoved.latestSecretPath) }}
+            <v-icon :icon="mdiAlert" start />
+            {{ strings?.['make_half_width'](secretPath) }}
           </v-btn>
         </div>
 
-        <v-col class="pa-0">
-          <v-row align="center" class="ma-0">
-            <div>
-              <v-switch :input-value="protectionType === 'passwordless'"
-                        @change="onEnablePasswordlessProtection"
+        <div>
+          <div class="protection-row">
+            <div class="protection-option">
+              <v-switch :model-value="protectionType === 'passwordless'"
+                        @update:model-value="onEnablePasswordlessProtection"
                         inset
-                        style="display: inline-block"
+                        hide-details
+                        class="protection-switch"
                         data-testid="passwordless_switch">
                 <template v-slot:label>
-                  <v-icon class="icon-and-text-margin" :color="protectionType === 'passwordless' ? 'blue' : ''">{{ mdiShieldHalfFull }}</v-icon>
+                  <v-icon :icon="mdiShieldHalfFull" class="icon-and-text-margin" :color="protectionType === 'passwordless' ? 'blue' : ''" />
                   {{ strings?.['passwordless_protection'] }}
                 </template>
               </v-switch>
 
-              <v-tooltip top :open-on-hover="tooltipOpenOnHover">
-                <template v-slot:activator="{ on, attrs }">
-                  <v-icon dark v-bind="attrs" v-on="on" small class="tooltip-icon-after-switch" style="margin-right: 1.5rem;">
-                    {{ mdiInformation }}
-                  </v-icon>
+              <v-tooltip location="top" :open-on-hover="tooltipOpenOnHover" :open-on-click="!tooltipOpenOnHover" content-class="protection-tooltip">
+                <template v-slot:activator="{ props }">
+                  <v-icon :icon="mdiInformation" v-bind="props" :size="16" class="tooltip-icon-after-switch" style="margin-right: 1.5rem;" />
                 </template>
                 <div v-html="strings?.['passwordless_protection_info_html']" style="width: 20rem" />
               </v-tooltip>
             </div>
 
-            <div v-if="sendOrGet === 'send' && protectionType === 'passwordless'">
+            <div v-if="sendOrGet === 'send' && protectionType === 'passwordless'" class="protection-option">
               <v-switch v-model="passwordlessSendAndVerify"
                         inset
-                        style="display: inline-block"
+                        hide-details
+                        class="protection-switch"
                         data-testid="passwordless_send_and_verify_switch">
                 <template v-slot:label>
-                  <v-icon class="icon-and-text-margin" :color="passwordlessSendAndVerify ? 'blue' : ''">{{ mdiShieldCheck }}</v-icon>
+                  <v-icon :icon="mdiShieldCheck" class="icon-and-text-margin" :color="passwordlessSendAndVerify ? 'blue' : ''" />
                   {{ strings?.['passwordless_verify_and_send'] }}
                 </template>
               </v-switch>
 
-              <v-tooltip top :open-on-hover="tooltipOpenOnHover">
-                <template v-slot:activator="{ on, attrs }">
-                  <v-icon dark v-bind="attrs" v-on="on" small class="tooltip-icon-after-switch">
-                    {{ mdiInformation }}
-                  </v-icon>
+              <v-tooltip location="top" :open-on-hover="tooltipOpenOnHover" :open-on-click="!tooltipOpenOnHover" content-class="protection-tooltip">
+                <template v-slot:activator="{ props }">
+                  <v-icon :icon="mdiInformation" v-bind="props" :size="16" class="tooltip-icon-after-switch" />
                 </template>
                 <div v-html="strings?.['passwordless_verify_and_send_info_html']" style="width: 20rem" />
               </v-tooltip>
             </div>
-          </v-row>
+          </div>
 
-          <v-row v-if='showsMoreOptions' align="center" class="ma-0" style="padding-top: 0.5em;">
-            <div>
-              <v-switch :input-value="protectionType === 'password'"
-                        @change="onEnablePasswordProtection"
+          <div v-if='showsMoreOptions' class="protection-row password-protection-row">
+            <div class="protection-option">
+              <v-switch :model-value="protectionType === 'password'"
+                        @update:model-value="onEnablePasswordProtection"
                         inset
+                        hide-details
                         color="blue"
-                        class="ma-0 pa-0"
-                        style="display: inline-block"
+                        class="protection-switch"
                         data-testid="password_switch">
                 <template v-slot:label>
-                  <v-icon class="icon-and-text-margin" :color="protectionType === 'password' ? 'blue' : ''">{{ mdiKey }}</v-icon>
+                  <v-icon :icon="mdiKey" class="icon-and-text-margin" :color="protectionType === 'password' ? 'blue' : ''" />
                   {{ protectionType === 'password' ? '' : strings?.['protect_with_password'] }}
                 </template>
               </v-switch>
 
-              <v-tooltip top :open-on-hover="tooltipOpenOnHover">
-                <template v-slot:activator="{ on, attrs }">
-                  <v-icon dark v-bind="attrs" v-on="on" small class="tooltip-icon-after-switch">
-                    {{ mdiInformation }}
-                  </v-icon>
+              <v-tooltip location="top" :open-on-hover="tooltipOpenOnHover" :open-on-click="!tooltipOpenOnHover" content-class="protection-tooltip">
+                <template v-slot:activator="{ props }">
+                  <v-icon :icon="mdiInformation" v-bind="props" :size="16" class="tooltip-icon-after-switch" />
                 </template>
                 <div v-html="strings?.['password_info_html']" style="width: 20rem" />
               </v-tooltip>
@@ -156,14 +155,20 @@
                           v-model="password"
                           :type="showsPassword ? 'text' : 'password'"
                           :label="strings?.['password']"
-                          :append-icon="showsPassword ? mdiEye : mdiEyeOff"
-                          @click:append="showsPassword = !showsPassword"
+                          :append-inner-icon="showsPassword ? mdiEye : mdiEyeOff"
+                          @click:append-inner="showsPassword = !showsPassword"
+                          variant="underlined"
+                          color="primary"
+                          icon-color
+                          glow
+                          density="compact"
+                          hide-details
                           single-line
-                          class="pa-0"
+                          class="pa-0 password-field"
                           style="margin-left: 0.5em;"
                           data-testid="password_input" />
-          </v-row>
-        </v-col>
+          </div>
+        </div>
 
         <div>
           <v-btn v-if="sendOrGet === 'send'"
@@ -173,38 +178,30 @@
                  data-testid="send_button"
                  style="height: 3.5rem;">
             {{ strings?.['send_button']({ nFiles: inputFiles.length, textIsBlank: inputText === '' }) }}
-            <v-icon right dark>{{ mdiUpload }}</v-icon>
+            <v-icon :icon="mdiUpload" :size="18" end />
           </v-btn>
-          <v-layout v-if="sendOrGet === 'get'">
-            <v-flex xs6>
+          <div v-if="sendOrGet === 'get'" class="receive-actions">
               <v-btn color="light-blue"
-                     dark
                      @click="view()"
                      block
                      data-testid="view_button"
                      style="height: 3.5rem;">
                 {{ strings?.['view'] }}
-                <v-icon right dark>{{ mdiFileFind }}</v-icon>
+                <v-icon :icon="mdiFileFind" :size="18" end />
               </v-btn>
-            </v-flex>
-            <v-flex xs6>
               <v-btn color="blue"
                      @click="get()"
-                     dark
                      block
                      data-testid="download_button"
                      style="height: 3.5rem;">
                 {{ strings?.['download'] }}
-                <v-icon right dark>{{ mdiDownload }}</v-icon>
+                <v-icon :icon="mdiDownload" :size="18" end />
               </v-btn>
-            </v-flex>
-          </v-layout>
+          </div>
         </div>
 
-        <v-btn @click="showsMoreOptions = !showsMoreOptions" depressed plain style="margin-top: 1.2rem; text-transform: none" data-testid="more_options_button">
-          <v-icon left dark>
-            {{ showsMoreOptions ? mdiCollapseAll : mdiExpandAll }}
-          </v-icon>
+        <v-btn @click="showsMoreOptions = !showsMoreOptions" variant="plain" style="margin-top: 1.2rem; text-transform: none" data-testid="more_options_button">
+          <v-icon :icon="showsMoreOptions ? mdiCollapseAll : mdiExpandAll" start />
           {{ showsMoreOptions ? strings?.['hide_options'] : strings?.['more_options'] }}
         </v-btn>
 
@@ -212,34 +209,33 @@
 
       <div style="padding: 0.5em;">
         <v-expansion-panels v-model="expandedPanelIds" multiple>
-          <template v-for="(expandedPanel, idx) in expandedPanels">
+          <template v-for="(expandedPanel, idx) in expandedPanels" :key="expandedPanel.id">
             <template v-if="expandedPanel.type === 'data_uploader'">
-              <DataUploader :composedProps="expandedPanel.props" :key="`upload-${expandedPanel.props.uploadNo}`" :data-testid="`expand_panel_${idx}`" />
+              <DataUploader :composedProps="expandedPanel.props" :data-testid="`expand_panel_${idx}`" />
             </template>
             <template v-if="expandedPanel.type === 'data_viewer'">
-              <DataViewer :composedProps="expandedPanel.props" :key="`view-${expandedPanel.props.viewNo}`" :data-testid="`expand_panel_${idx}`"/>
+              <DataViewer :composedProps="expandedPanel.props" :data-testid="`expand_panel_${idx}`"/>
             </template>
             <template v-if="expandedPanel.type === 'data_downloader'">
-              <DataDownloader :composedProps="expandedPanel.props" :key="`download-${expandedPanel.props.downloadNo}`" :data-testid="`expand_panel_${idx}`"/>
+              <DataDownloader :composedProps="expandedPanel.props" :data-testid="`expand_panel_${idx}`"/>
             </template>
           </template>
         </v-expansion-panels>
       </div>
-    </v-flex>
     <v-snackbar v-model="showsSnackbar"
                 color="error"
-                top>
+                location="top">
       {{ snackbarMessage }}
-      <v-btn text
-             @click="showsSnackbar = false">
-        <v-icon>{{ mdiClose }}</v-icon>
-      </v-btn>
+      <template #actions>
+        <v-btn variant="text" :icon="mdiClose" @click="showsSnackbar = false" />
+      </template>
     </v-snackbar>
-  </v-layout>
+  </div>
 </template>
 
 <script setup lang="ts">
-import {computed, onMounted, ref, watch, defineAsyncComponent, type ComponentPublicInstance} from 'vue';
+import {computed, onMounted, ref, watch, defineAsyncComponent} from 'vue';
+import {VBtn, VBtnToggle, VCard, VChip, VCombobox, VExpansionPanels, VIcon, VListItem, VSnackbar, VSwitch, VTextField, VTextarea, VTooltip} from 'vuetify/components';
 import {type DataUploaderProps} from '@/components/DataUploader.vue';
 import {type DataViewerProps} from "@/components/DataViewer.vue";
 import {type DataDownloaderProps} from "@/components/DataDownloader.vue";
@@ -283,10 +279,9 @@ function getShareTargetText(): string | null {
   return new URL(window.location.toString()).searchParams.get("text");
 }
 
-const secret_path_ref = ref<ComponentPublicInstance>();
-
 const sendOrGet = ref<'send' | 'get'>('send');
 const initialSecretPath = randomStr(4, chars.numbers);
+// The combobox updates the path as the user types and emits null when cleared.
 const secretPath = ref<string>(initialSecretPath);
 const inputText = ref<string>((() => {
   const shareTargetText = getShareTargetText();
@@ -318,39 +313,22 @@ const uploadCount = ref<number>(0);
 const viewCount = ref<number>(0);
 const downloadCount = ref<number>(0);
 const expandedPanels = ref<
-  (
+  ({id: string} & (
     {type: 'data_uploader', props: DataUploaderProps} |
     {type: 'data_viewer', props: DataViewerProps} |
     {type: 'data_downloader', props: DataDownloaderProps}
-  )[]
+  ))[]
 >([]);
-// Indexes of expanded expansion-panel
-const expandedPanelIds = ref<number[]>([]);
+const expandedPanelIds = ref<string[]>([]);
 
 // Show snackbar
 const showsSnackbar = ref<boolean>(false);
 // Message of snackbar
 const snackbarMessage = ref<string>('');
 
-// FIXME: Should be removed
-// This for lazy v-model of Combobox
-const shouldBeRemoved = ref({
-  latestSecretPath: secretPath.value,
-});
 const halfWidthLatestSecretPath = computed(() =>
-  shouldBeRemoved.value.latestSecretPath.replace(/[！-～]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+  secretPath.value.replace(/[！-～]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
 )
-
-watch(secretPath, () => {
-  // NOTE: <v-combobox> "clearable" makes it null or undefined (maybe)
-  if (secretPath.value === null || secretPath.value === undefined) {
-    secretPath.value = '';
-  }
-
-  // FIXME: Should be removed
-  // NOTE: This is for update by clicking listed auto-complete
-  shouldBeRemoved.value.latestSecretPath = secretPath.value;
-});
 
 const filePondLabelIdle = computed<string | undefined>(() => {
   if (strings.value === undefined) {
@@ -388,7 +366,7 @@ function updateRandomStrs() {
 
 const suggestedSecretPaths = computed<string[]>(() => {
   const candidates: string[] = (() => {
-    if (shouldBeRemoved.value.latestSecretPath) {
+    if (secretPath.value) {
       return [];
     }
     return randomStrs.value;
@@ -397,24 +375,17 @@ const suggestedSecretPaths = computed<string[]>(() => {
   return candidates.filter(c => secretPath.value !== c);
 });
 
-function onEnablePasswordProtection(enable: boolean) {
+function onEnablePasswordProtection(enable: boolean | null) {
   protectionType.value = enable ? 'password' : 'raw';
 }
 
-function onEnablePasswordlessProtection(enable: boolean) {
+function onEnablePasswordlessProtection(enable: boolean | null) {
   protectionType.value = enable ? 'passwordless' : 'raw';
 }
 
 onMounted(() => {
   // Update random strings
   updateRandomStrs();
-
-  // FIXME: Combobox is lazy to update v-model
-  // This is for updating secret path in real-time
-  secret_path_ref.value!.$el.querySelector('input')!.addEventListener('keyup', (ev)=>{
-    // NOTE: [Send] button is hidden by auto-complete list if assigning to this.secretPath
-    shouldBeRemoved.value.latestSecretPath = (ev.target as any).value;
-  });
 
   window.addEventListener('load', () => {
     preloadForUserExperience();
@@ -439,19 +410,11 @@ function preloadForUserExperience() {
   document.body.appendChild(logoImage);
 }
 
-// FIXME: Should be removed
-function applyLatestServerUrlAndSecretPath() {
-  // FIXME: should be removed after fix
-  // NOTE: This set the latest secret path because v-model of Combobox is lazy
-  secretPath.value = shouldBeRemoved.value.latestSecretPath;
-}
-
 async function send() {
   if (strings.value === undefined) {
     alert("error: language is not loaded");
     return;
   }
-  applyLatestServerUrlAndSecretPath();
 
   if (inputText.value === '' && inputFiles.value.length === 0) {
     // Show error message
@@ -488,7 +451,9 @@ async function send() {
   // Increment upload counter
   uploadCount.value++;
   // Delegate data uploading
+  const panelId = `upload-${uploadCount.value}`;
   expandedPanels.value.unshift({
+    id: panelId,
     type: 'data_uploader',
     props: {
       uploadNo: uploadCount.value,
@@ -511,7 +476,7 @@ async function send() {
     }
   });
   // Open by default
-  expandedPanelIds.value.push(expandedPanels.value.length-1);
+  expandedPanelIds.value.push(panelId);
 
   // If history is enable and user-input server URL is new
   if (recordsServerUrlHistory.value && !pipingServerUrlHistory.value.map(normalizeUrl).includes(normalizeUrl(pipingServerUrl.value))) {
@@ -545,7 +510,6 @@ async function get() {
     alert("error: language is not loaded");
     return;
   }
-  applyLatestServerUrlAndSecretPath();
 
   // If secret path is empty
   if (secretPath.value === '') {
@@ -564,7 +528,9 @@ async function get() {
 
   downloadCount.value++;
   // Delegate data downloading
+  const panelId = `download-${downloadCount.value}`;
   expandedPanels.value.unshift({
+    id: panelId,
     type: 'data_downloader',
     props: {
       downloadNo: downloadCount.value,
@@ -573,7 +539,7 @@ async function get() {
       protection: protection.value,
     }
   });
-  expandedPanelIds.value.push(expandedPanels.value.length-1);
+  expandedPanelIds.value.push(panelId);
 }
 
 async function view() {
@@ -581,7 +547,6 @@ async function view() {
     alert("error: language is not loaded");
     return;
   }
-  applyLatestServerUrlAndSecretPath();
 
   // If secret path is empty
   if (secretPath.value === '') {
@@ -598,7 +563,9 @@ async function view() {
   }
 
   viewCount.value++;
+  const panelId = `view-${viewCount.value}`;
   expandedPanels.value.unshift({
+    id: panelId,
     type: 'data_viewer',
     props: {
       viewNo: viewCount.value,
@@ -608,7 +575,7 @@ async function view() {
     }
   });
   // Open by default
-  expandedPanelIds.value.push(expandedPanels.value.length-1);
+  expandedPanelIds.value.push(panelId);
 }
 
 // Show error message
@@ -624,6 +591,110 @@ function deleteSecretPath(path: string): void {
 </script>
 
 <style scoped>
+.piping-form {
+  margin-inline: auto;
+}
+
+@media (min-width: 600px) {
+  .piping-form {
+    width: calc(100% * 2 / 3);
+  }
+}
+
+@media (min-width: 960px) {
+  .piping-form {
+    width: 50%;
+  }
+}
+
+.send-get-toggle :deep(.v-btn) {
+  min-width: 48px;
+  padding-inline: 12px;
+}
+
+.piping-field :deep(.v-input__details) {
+  min-height: 30px;
+}
+
+.piping-textarea :deep(.v-field) {
+  /* VTextarea counts these paddings when measuring the auto-grow sizer. */
+  --v-input-padding-top: 10px;
+  --v-field-padding-bottom: 0px;
+  --v-field-padding-start: 4px;
+  caret-color: rgb(var(--v-theme-primary));
+}
+
+.piping-textarea :deep(.v-field__prepend-inner),
+.piping-textarea :deep(.v-label.v-field-label:not(.v-field-label--floating)) {
+  --v-input-padding-top: 18px;
+}
+
+.protection-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.protection-option {
+  display: flex;
+  align-items: center;
+  padding-block: 20px 22px;
+}
+
+.password-protection-row {
+  padding-block: 0.5em 22px;
+}
+
+.password-protection-row .protection-option {
+  padding-block: 0;
+}
+
+.password-field :deep(.v-field) {
+  --v-field-padding-bottom: 4px;
+  caret-color: rgb(var(--v-theme-primary));
+}
+
+.protection-switch {
+  --v-focus-opacity: 0.2;
+}
+
+.protection-switch :deep(.v-selection-control) {
+  min-height: 24px;
+}
+
+.protection-switch :deep(.v-selection-control__wrapper) {
+  width: 48px;
+  height: 24px;
+  transform: translateX(-4px);
+}
+
+.protection-switch :deep(.v-switch__track) {
+  min-width: 48px;
+  height: 28px;
+}
+
+.protection-switch :deep(.v-switch__thumb) {
+  width: 20px;
+  height: 20px;
+  transform: none;
+}
+
+.protection-switch :deep(.v-label) {
+  padding-inline-start: 8px;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  letter-spacing: normal;
+}
+
+:global(.v-overlay__content.protection-tooltip) {
+  color: white;
+  background: rgba(97, 97, 97, 0.9);
+}
+
+.receive-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .icon-and-text-margin {
   margin-right: 0.3em;
 }
@@ -636,6 +707,5 @@ function deleteSecretPath(path: string): void {
 
 .tooltip-icon-after-switch {
   margin-left: 0.5rem;
-  margin-bottom: 0.6rem;
 }
 </style>
