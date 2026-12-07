@@ -62,7 +62,7 @@
     "buffer": "^6.0.3",
     "chai": "^6.2.2",
     "concurrently": "^10.1.0",
-    "eslint": "^8.57.1",
+    "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.13.0",
     "license-checker": "^25.0.1",
     "material-design-icons-iconfont": "^6.7.0",
