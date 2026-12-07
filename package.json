@@ -46,7 +46,7 @@
     "@types/chai": "^5.2.3",
     "@types/file-saver": "^2.0.7",
     "@types/mocha": "^10.0.10",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.2.9",
     "@types/react-dom": "^19.1.1",
     "@types/sanitize-html": "^2.16.2",
