@@ -73,7 +73,7 @@
     "sass-loader": "^17.1.1",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3",
-    "webpack": "~5.113.0"
+    "webpack": "~5.114.0"
   },
   "overrides": {
     "@vue/cli-service": {
