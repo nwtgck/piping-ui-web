@@ -70,7 +70,7 @@
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "sass": "~1.108.2",
-    "sass-loader": "^17.1.1",
+    "sass-loader": "^17.2.0",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3",
     "webpack": "~5.113.0"
