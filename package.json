@@ -35,7 +35,7 @@
     "sanitize-html": "^2.18.2",
     "smoothscroll-polyfill": "^0.4.4",
     "url-join": "^5.0.0",
-    "vue": "3.5.47",
+    "vue": "3.5.48",
     "vue-filepond": "8.0.0",
     "vuetify": "3.13.8",
     "zod": "^4.6.7"
